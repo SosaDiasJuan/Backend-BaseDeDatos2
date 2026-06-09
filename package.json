@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Repositorio con el backend de nuestro obligatorio.",
   "main": "index.js",
+  "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js"
@@ -14,7 +15,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/SosaDiasJuan/Backend-BaseDeDatos2/issues"
   },
