@@ -1,8 +1,6 @@
 -- =====================================================================
 -- Sistema de Ticketing - Copa Mundial 2026
--- Script de creacion de base de datos
--- Motor: MySQL 8.0.16+  (InnoDB para claves foraneas; CHECK requiere 8.0.16+)
--- Las tablas se crean en orden de dependencia de FK.
+-- Script de creacion de base de datos y tablas
 -- =====================================================================
 
 DROP DATABASE IF EXISTS bd_mundial_2026;
