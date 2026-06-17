@@ -1,3 +1,9 @@
+// Manejo centralizado de errores. Cualquier next(err) cae aca.
+// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
-  res.status(500).json({ error: err.message });
+  console.error(err);
+  const status = err.status || 500;
+  res.status(status).json({
+    error: err.message || 'Error interno del servidor',
+  });
 }
