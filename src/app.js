@@ -1,30 +1,13 @@
 import express from 'express';
-import pool from './database/connection.js';
+import routes from './routes/index.js';
+import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 
 app.use(express.json());
 
-app.get("/", (req, res) => {
-    res.json({
-        mensaje: "API Mundial 2026 funcionando"
-    });
-});
+app.use('/api', routes);
 
-app.get("/test-db", async (req, res) => {
-    try {
-        const [rows] = await pool.query("SELECT 1 AS resultado");
-
-        res.json({
-            mensaje: "Conexion a MySQL funca",
-            data: rows
-        });
-    } catch (error) {
-        res.status(500).json({
-            mensaje: "falla MySQL",
-            error: error.message
-        });
-    }
-});
+app.use(errorHandler);
 
 export default app;

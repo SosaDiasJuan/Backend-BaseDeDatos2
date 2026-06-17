@@ -2,3 +2,9 @@ node_modules/
 .env
 coverage/
 dist/
+
+# logs de ejecucion local (no commitear)
+*.log
+*.err
+server-runtime.*
+server-node.*
