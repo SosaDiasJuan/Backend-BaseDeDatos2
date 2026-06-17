@@ -1,6 +1,23 @@
 -- =====================================================================
 -- Sistema de Ticketing - Copa Mundial 2026
 -- Script de creacion de base de datos y tablas
+-- MER v3 (final) - schema reconciliado
+--
+-- Cambios respecto de versiones previas (ver "Evolucion del MER" en el informe):
+--   * Restaurado numero_legajo (+ UNIQUE) en funcionario (atributo obligatorio
+--     de la letra). Removido el fecha_asignacion espurio de funcionario.
+--   * Restauradas todas las FK a pais (direccion, documento, equipo, estadio)
+--     para garantizar integridad referencial (RNF-D02).
+--   * Agregada funcionario_sector_evento: registra la asignacion de funcionarios
+--     a sectores por evento, requerida para verificar la regla "el funcionario
+--     valido en todos los sectores que se le asignaron".
+--   * evento: equipos local/visitante SIN ON UPDATE CASCADE (equipo.id es
+--     AUTO_INCREMENT, el cascade era inutil) para poder conservar el CHECK
+--     id_equipo_local <> id_equipo_visitante. MySQL 8 no permite CHECK + FK con
+--     accion referencial sobre la misma columna (error 3823).
+--   * transferencia: se mantiene ON UPDATE CASCADE en emisor/receptor (el email es
+--     mutable) y la regla emisor<>receptor se enforce con triggers (ver seccion 20).
+--   * Mantenido sector.codigo VARCHAR(10).
 -- =====================================================================
 
 DROP DATABASE IF EXISTS bd_mundial_2026;
@@ -40,10 +57,11 @@ CREATE TABLE adminpais (
 -- 4. FUNCIONARIO (subtipo de Usuario)  -- nombre_pais: relacion Pertenece
 -- ---------------------------------------------------------------------
 CREATE TABLE funcionario (
-  email_usuario    VARCHAR(255) NOT NULL,
-  nombre_pais      VARCHAR(100) NOT NULL,
-  fecha_asignacion DATE NOT NULL,
+  email_usuario VARCHAR(255) NOT NULL,
+  numero_legajo VARCHAR(30)  NOT NULL,
+  nombre_pais   VARCHAR(100) NOT NULL,
   PRIMARY KEY (email_usuario),
+  UNIQUE KEY uq_funcionario_legajo (numero_legajo),
   CONSTRAINT fk_funcionario_usuario FOREIGN KEY (email_usuario)
     REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_funcionario_pais FOREIGN KEY (nombre_pais)
@@ -74,7 +92,9 @@ CREATE TABLE direccion (
   codigo_postal VARCHAR(20),
   PRIMARY KEY (email_usuario),
   CONSTRAINT fk_direccion_usuario FOREIGN KEY (email_usuario)
-    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE
+    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_direccion_pais FOREIGN KEY (pais)
+    REFERENCES pais(nombre) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -99,7 +119,9 @@ CREATE TABLE documento (
   PRIMARY KEY (documento),
   UNIQUE KEY uq_documento_usuario (email_usuario),
   CONSTRAINT fk_documento_usuario FOREIGN KEY (email_usuario)
-    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE
+    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_documento_pais FOREIGN KEY (pais)
+    REFERENCES pais(nombre) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -123,7 +145,9 @@ CREATE TABLE equipo (
   id     INT NOT NULL AUTO_INCREMENT,
   nombre VARCHAR(100) NOT NULL,
   pais   VARCHAR(100) NOT NULL,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  CONSTRAINT fk_equipo_pais FOREIGN KEY (pais)
+    REFERENCES pais(nombre) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -134,7 +158,9 @@ CREATE TABLE estadio (
   nombre VARCHAR(150) NOT NULL,
   pais   VARCHAR(100) NOT NULL,
   ciudad VARCHAR(100) NOT NULL,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  CONSTRAINT fk_estadio_pais FOREIGN KEY (pais)
+    REFERENCES pais(nombre) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -168,8 +194,12 @@ CREATE TABLE evento (
   PRIMARY KEY (id),
   CONSTRAINT fk_evento_estadio   FOREIGN KEY (id_estadio)          REFERENCES estadio(id)              ON UPDATE CASCADE,
   CONSTRAINT fk_evento_admin     FOREIGN KEY (email_admin)         REFERENCES adminpais(email_usuario) ON UPDATE CASCADE,
-  CONSTRAINT fk_evento_local     FOREIGN KEY (id_equipo_local)     REFERENCES equipo(id)               ON UPDATE CASCADE,
-  CONSTRAINT fk_evento_visitante FOREIGN KEY (id_equipo_visitante) REFERENCES equipo(id)               ON UPDATE CASCADE,
+  -- Sin ON UPDATE CASCADE en los equipos: equipo.id es AUTO_INCREMENT (nunca cambia),
+  -- por lo que el cascade era inutil. Quitarlo permite mantener el CHECK de abajo:
+  -- MySQL 8 prohibe que una columna este a la vez en un CHECK y en una FK con accion
+  -- referencial (error 3823).
+  CONSTRAINT fk_evento_local     FOREIGN KEY (id_equipo_local)     REFERENCES equipo(id),
+  CONSTRAINT fk_evento_visitante FOREIGN KEY (id_equipo_visitante) REFERENCES equipo(id),
   CONSTRAINT chk_evento_equipos  CHECK (id_equipo_local <> id_equipo_visitante)
 ) ENGINE=InnoDB;
 
@@ -185,7 +215,23 @@ CREATE TABLE evento_sector (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 15. VENTA (relacion Realiza)
+-- 15. FUNCIONARIO_SECTOR_EVENTO (asignacion de funcionarios a sectores por evento)
+--      Permite verificar la regla: el funcionario debe haber validado en todos
+--      los sectores a los que fue asignado durante un evento.
+-- ---------------------------------------------------------------------
+CREATE TABLE funcionario_sector_evento (
+  email_funcionario VARCHAR(255) NOT NULL,
+  id_evento         INT NOT NULL,
+  id_sector         INT NOT NULL,
+  PRIMARY KEY (email_funcionario, id_evento, id_sector),
+  CONSTRAINT fk_fse_funcionario FOREIGN KEY (email_funcionario)
+    REFERENCES funcionario(email_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_fse_evtsector FOREIGN KEY (id_evento, id_sector)
+    REFERENCES evento_sector(id_evento, id_sector) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 16. VENTA (relacion Realiza)
 -- ---------------------------------------------------------------------
 CREATE TABLE venta (
   id                INT NOT NULL AUTO_INCREMENT,
@@ -200,7 +246,7 @@ CREATE TABLE venta (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 16. ENTRADA (Genera desde Venta, Es propietario, Corresponde a Evento_Sector)
+-- 17. ENTRADA (Genera desde Venta, Es propietario, Corresponde a Evento_Sector)
 --      Tope de 3 transferencias por entrada (enunciado).
 -- ---------------------------------------------------------------------
 CREATE TABLE entrada (
@@ -220,7 +266,7 @@ CREATE TABLE entrada (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 17. TRANSFERENCIA (relacion Sobre una entrada; Envia / Recibe)
+-- 18. TRANSFERENCIA (relacion Sobre una entrada; Envia / Recibe)
 -- ---------------------------------------------------------------------
 CREATE TABLE transferencia (
   id               INT NOT NULL AUTO_INCREMENT,
@@ -233,12 +279,11 @@ CREATE TABLE transferencia (
   PRIMARY KEY (id),
   CONSTRAINT fk_transf_entrada  FOREIGN KEY (id_entrada)     REFERENCES entrada(id)               ON UPDATE CASCADE,
   CONSTRAINT fk_transf_emisor   FOREIGN KEY (email_emisor)   REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE,
-  CONSTRAINT fk_transf_receptor FOREIGN KEY (email_receptor) REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE,
-  CONSTRAINT chk_transf_distintos CHECK (email_emisor <> email_receptor)
+  CONSTRAINT fk_transf_receptor FOREIGN KEY (email_receptor) REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 18. VALIDACION (relacion Valida; absorbe el codigo del TokenQR aceptado)
+-- 19. VALIDACION (relacion Valida; absorbe el codigo del TokenQR aceptado)
 --      Una entrada se valida a lo sumo una vez (PK = id_entrada).
 -- ---------------------------------------------------------------------
 CREATE TABLE validacion (
@@ -252,3 +297,34 @@ CREATE TABLE validacion (
   CONSTRAINT fk_val_dispositivo FOREIGN KEY (id_dispositivo)    REFERENCES dispositivo(id)            ON UPDATE CASCADE,
   CONSTRAINT fk_val_funcionario FOREIGN KEY (email_funcionario) REFERENCES funcionario(email_usuario) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 20. REGLAS DE INTEGRIDAD VIA TRIGGER
+--      "email_emisor <> email_receptor" no se puede expresar con CHECK porque ambas
+--      columnas son FK con ON UPDATE CASCADE (MySQL error 3823). Aca el cascade SI se
+--      mantiene (el email es la PK de usuario y puede cambiar), por lo que la regla
+--      se enforce con triggers en vez de un CHECK.
+-- ---------------------------------------------------------------------
+DELIMITER //
+
+CREATE TRIGGER trg_transf_distintos_ins
+BEFORE INSERT ON transferencia
+FOR EACH ROW
+BEGIN
+  IF NEW.email_emisor = NEW.email_receptor THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'El emisor y el receptor de una transferencia deben ser distintos';
+  END IF;
+END//
+
+CREATE TRIGGER trg_transf_distintos_upd
+BEFORE UPDATE ON transferencia
+FOR EACH ROW
+BEGIN
+  IF NEW.email_emisor = NEW.email_receptor THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'El emisor y el receptor de una transferencia deben ser distintos';
+  END IF;
+END//
+
+DELIMITER ;
