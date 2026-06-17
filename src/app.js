@@ -1,12 +1,25 @@
 import express from 'express';
-import routes from './routes/index.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+
+import usuarioRoutes from './modules/usuarios/usuario.routes.js';
+import estadioRoutes from './modules/estadios/estadio.routes.js';
+import eventoRoutes from './modules/eventos/evento.routes.js';
+import ventaRoutes from './modules/ventas/venta.routes.js';
+import entradaRoutes from './modules/entradas/entrada.routes.js';
+import transferenciaRoutes from './modules/transferencias/transferencia.routes.js';
+import validacionRoutes from './modules/validacion/validacion.routes.js';
 
 const app = express();
 
 app.use(express.json());
 
-app.use('/api', routes);
+app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/estadios', estadioRoutes);
+app.use('/api/eventos', eventoRoutes);
+app.use('/api/ventas', ventaRoutes);
+app.use('/api/entradas', entradaRoutes);
+app.use('/api/transferencias', transferenciaRoutes);
+app.use('/api/validacion', validacionRoutes);
 
 app.use(errorHandler);
 
