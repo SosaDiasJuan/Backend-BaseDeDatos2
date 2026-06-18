@@ -17,13 +17,13 @@ INSERT INTO pais (nombre) VALUES
 -- NOTA: los passwords aqui son placeholders en texto plano para el seed local.
 -- En produccion (y en la entrega final) deben guardarse hasheados (bcrypt/argon2)
 -- desde el flujo de registro en la capa de servicios.
-INSERT INTO usuario (email, password, nombre, apellido) VALUES
-  ('admin.usa@mundial.com', 'admin123',  'Laura',  'Fernandez'),  -- AdminPais
-  ('func1@mundial.com',     'func123',   'Pedro',  'Gomez'),       -- Funcionario
-  ('func2@mundial.com',     'func123',   'Marta',  'Silva'),       -- Funcionario
-  ('ana@mail.com',          'ana123',    'Ana',    'Lopez'),       -- UsuarioGen
-  ('bruno@mail.com',        'bruno123',  'Bruno',  'Diaz'),        -- UsuarioGen
-  ('carla@mail.com',        'carla123',  'Carla',  'Ramos');       -- UsuarioGen
+INSERT INTO usuario (email, password_hash, nombre, apellido, rol) VALUES
+  ('admin.usa@mundial.com', 'admin123',  'Laura',  'Fernandez', 'Administrador'),
+  ('func1@mundial.com',     'func123',   'Pedro',  'Gomez',     'Funcionario'),
+  ('func2@mundial.com',     'func123',   'Marta',  'Silva',     'Funcionario'),
+  ('ana@mail.com',          'ana123',    'Ana',    'Lopez',     'UsuarioGen'),
+  ('bruno@mail.com',        'bruno123',  'Bruno',  'Diaz',      'UsuarioGen'),
+  ('carla@mail.com',        'carla123',  'Carla',  'Ramos',     'UsuarioGen');
 
 -- Subtipos
 INSERT INTO adminpais (email_usuario, fecha_asignacion) VALUES

@@ -1,9 +1,190 @@
 // Logica de negocio de usuarios: hash de password, validacion de unicidad de
 // email y documento, asignacion de rol (admin/funcionario/general).
+import crypto from 'crypto';
+import { promisify } from 'util';
 import * as usuarioRepo from './usuario.repository.js';
+
+const scrypt = promisify(crypto.scrypt);
+const PASSWORD_PREFIX = 'scrypt';
 
 export async function obtenerPorEmail(email) {
   return usuarioRepo.findByEmail(email);
 }
 
-// TODO: registrar(datos), login(email, password), verificarIdentidad(email).
+export async function listar() {
+  return usuarioRepo.findAll();
+}
+
+export async function registrarComoAdmin(datos) {
+  const ROLES_VALIDOS = ['UsuarioGen', 'Funcionario', 'Administrador'];
+  if (!ROLES_VALIDOS.includes(datos.rol)) {
+    const err = new Error('Rol invalido');
+    err.status = 400;
+    throw err;
+  }
+
+  const payload = normalizarRegistro(datos);
+
+  const usuarioExistente = await usuarioRepo.findByEmail(payload.email);
+  if (usuarioExistente) {
+    const err = new Error('Ya existe un usuario con ese email');
+    err.status = 409;
+    throw err;
+  }
+
+  const documentoExistente = await usuarioRepo.findDocumento(payload.documento.documento);
+  if (documentoExistente) {
+    const err = new Error('Ya existe un usuario con ese documento');
+    err.status = 409;
+    throw err;
+  }
+
+  const passwordHash = await hashPassword(payload.password);
+  const base = { ...payload, password: passwordHash };
+
+  let usuario;
+  if (datos.rol === 'Funcionario') {
+    if (!datos.numero_legajo) {
+      const err = new Error('numero_legajo es obligatorio para Funcionario');
+      err.status = 400;
+      throw err;
+    }
+    if (!datos.nombre_pais) {
+      const err = new Error('nombre_pais es obligatorio para Funcionario');
+      err.status = 400;
+      throw err;
+    }
+    usuario = await usuarioRepo.createFuncionario({
+      ...base,
+      numero_legajo: String(datos.numero_legajo).trim(),
+      nombre_pais: String(datos.nombre_pais).trim(),
+    });
+  } else if (datos.rol === 'Administrador') {
+    const fecha = datos.fecha_asignacion || new Date().toISOString().split('T')[0];
+    usuario = await usuarioRepo.createAdminPais({ ...base, fecha_asignacion: fecha });
+  } else {
+    usuario = await usuarioRepo.createUsuarioGen(base);
+  }
+
+  const { password, ...safe } = usuario;
+  return safe;
+}
+
+export async function registrar(datos) {
+  const payload = normalizarRegistro(datos);
+
+  const usuarioExistente = await usuarioRepo.findByEmail(payload.email);
+  if (usuarioExistente) {
+    const err = new Error('Ya existe un usuario con ese email');
+    err.status = 409;
+    throw err;
+  }
+
+  const documentoExistente = await usuarioRepo.findDocumento(payload.documento.documento);
+  if (documentoExistente) {
+    const err = new Error('Ya existe un usuario con ese documento');
+    err.status = 409;
+    throw err;
+  }
+
+  const passwordHash = await hashPassword(payload.password);
+  const usuario = await usuarioRepo.createUsuarioGen({
+    ...payload,
+    password: passwordHash,
+  });
+
+  return crearSesion(usuario);
+}
+
+export async function login(email, password) {
+  if (!email || !password) {
+    const err = new Error('Email y password son obligatorios');
+    err.status = 400;
+    throw err;
+  }
+
+  const usuario = await usuarioRepo.findByEmail(String(email).trim().toLowerCase());
+  if (!usuario || !(await verificarPassword(password, usuario.password))) {
+    const err = new Error('Credenciales invalidas');
+    err.status = 401;
+    throw err;
+  }
+
+  return crearSesion(usuario);
+}
+
+function normalizarRegistro(datos = {}) {
+  const required = ['email', 'password', 'nombre', 'apellido'];
+  for (const field of required) {
+    if (!datos[field]) {
+      const err = new Error(`El campo ${field} es obligatorio`);
+      err.status = 400;
+      throw err;
+    }
+  }
+
+  if (!datos.direccion || !datos.documento) {
+    const err = new Error('Direccion y documento son obligatorios');
+    err.status = 400;
+    throw err;
+  }
+
+  const telefonos = Array.isArray(datos.telefonos)
+    ? datos.telefonos.map((telefono) => String(telefono).trim()).filter(Boolean)
+    : [];
+
+  if (telefonos.length === 0) {
+    const err = new Error('Debe ingresar al menos un telefono');
+    err.status = 400;
+    throw err;
+  }
+
+  return {
+    email: String(datos.email).trim().toLowerCase(),
+    password: String(datos.password),
+    nombre: String(datos.nombre).trim(),
+    apellido: String(datos.apellido).trim(),
+    direccion: {
+      pais: String(datos.direccion.pais || '').trim(),
+      localidad: String(datos.direccion.localidad || '').trim(),
+      calle: String(datos.direccion.calle || '').trim(),
+      numero: String(datos.direccion.numero || '').trim(),
+      codigo_postal: String(datos.direccion.codigo_postal || '').trim(),
+    },
+    documento: {
+      documento: String(datos.documento.documento || '').trim(),
+      pais: String(datos.documento.pais || '').trim(),
+      tipo: String(datos.documento.tipo || '').trim(),
+    },
+    telefonos,
+  };
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = await scrypt(password, salt, 64);
+  return `${PASSWORD_PREFIX}:${salt}:${derivedKey.toString('hex')}`;
+}
+
+async function verificarPassword(password, storedPassword) {
+  if (!storedPassword?.startsWith(`${PASSWORD_PREFIX}:`)) {
+    return password === storedPassword;
+  }
+
+  const [, salt, key] = storedPassword.split(':');
+  const derivedKey = await scrypt(password, salt, 64);
+  const storedBuffer = Buffer.from(key, 'hex');
+  return storedBuffer.length === derivedKey.length
+    && crypto.timingSafeEqual(storedBuffer, derivedKey);
+}
+
+function crearSesion(usuario) {
+  const { password, ...safeUsuario } = usuario;
+  const token = Buffer.from(JSON.stringify({
+    email: safeUsuario.email,
+    rol: safeUsuario.rol,
+    iat: Date.now(),
+  })).toString('base64url');
+
+  return { usuario: safeUsuario, token };
+}
