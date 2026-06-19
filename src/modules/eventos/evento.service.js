@@ -1,18 +1,37 @@
-// Logica de negocio de eventos: validar no superposicion en el mismo estadio,
-// habilitacion de sectores, asignacion de funcionarios.
-import * as eventoRepo from './evento.repository.js';
+import * as repository from './evento.repository.js';
 
 export async function listar() {
-  return eventoRepo.listarEventos();
+  return repository.listar();
 }
 
-export async function validarNoSuperposicion(idEstadio, fecha, hora) {
-  const ocupado = await eventoRepo.hayEventoEnHorario(idEstadio, fecha, hora);
-  if (ocupado) {
-    const err = new Error('Ya existe un evento en ese estadio, fecha y hora');
-    err.status = 409;
-    throw err;
+export async function crear(datos) {
+
+  const existeSolape =
+    await repository.existeSolape(
+      datos.id_estadio,
+      datos.fecha,
+      datos.hora
+    );
+
+  if (existeSolape) {
+    throw new Error(
+      'Ya existe un evento en ese estadio para esa fecha y hora'
+    );
   }
+
+  return repository.crear(datos);
 }
 
-// TODO: crearEvento(datos) -> valida no superposicion + insert + habilita sectores.
+export async function habilitarSector(
+  idEvento,
+  idSector
+) {
+  return repository.habilitarSector(
+    idEvento,
+    idSector
+  );
+}
+
+export async function rankingVentas() {
+  return repository.rankingVentas();
+}
