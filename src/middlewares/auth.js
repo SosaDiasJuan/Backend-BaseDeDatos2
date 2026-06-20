@@ -1,0 +1,25 @@
+export function autenticar(req, res, next) {
+  const authorization = req.headers.authorization;
+  if (!authorization?.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Token de autenticacion requerido' });
+  }
+
+  try {
+    const token = authorization.slice('Bearer '.length);
+    const payload = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+    if (!payload.email || !payload.rol) throw new Error('Payload incompleto');
+    req.usuario = payload;
+    next();
+  } catch {
+    return res.status(401).json({ error: 'Token de autenticacion invalido' });
+  }
+}
+
+export function requiereRol(rol) {
+  return (req, res, next) => {
+    if (req.usuario?.rol !== rol) {
+      return res.status(403).json({ error: 'No tiene permisos para realizar esta operacion' });
+    }
+    next();
+  };
+}

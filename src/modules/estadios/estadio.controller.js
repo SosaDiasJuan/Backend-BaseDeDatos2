@@ -12,3 +12,21 @@ export async function sectores(req, res, next) {
     res.json(await estadioService.sectoresDe(id));
   } catch (err) { next(err); }
 }
+
+export async function crear(req, res, next) {
+  try {
+    const estadio = await estadioService.crear(req.body, req.usuario.email);
+    res.status(201).json(estadio);
+  } catch (err) { next(err); }
+}
+
+export async function actualizar(req, res, next) {
+  try {
+    const estadio = await estadioService.actualizar(
+      req.params.id,
+      req.body,
+      req.usuario.email
+    );
+    res.json(estadio);
+  } catch (err) { next(err); }
+}

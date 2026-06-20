@@ -19,6 +19,8 @@ INSERT INTO pais (nombre) VALUES
 -- desde el flujo de registro en la capa de servicios.
 INSERT INTO usuario (email, password_hash, nombre, apellido, rol) VALUES
   ('admin.usa@mundial.com', 'admin123',  'Laura',  'Fernandez', 'Administrador'),
+  ('admin.canada@mundial.com', 'admin123', 'Sophie', 'Tremblay', 'Administrador'),
+  ('admin.mexico@mundial.com', 'admin123', 'Carlos', 'Hernandez', 'Administrador'),
   ('func1@mundial.com',     'func123',   'Pedro',  'Gomez',     'Funcionario'),
   ('func2@mundial.com',     'func123',   'Marta',  'Silva',     'Funcionario'),
   ('ana@mail.com',          'ana123',    'Ana',    'Lopez',     'UsuarioGen'),
@@ -26,8 +28,10 @@ INSERT INTO usuario (email, password_hash, nombre, apellido, rol) VALUES
   ('carla@mail.com',        'carla123',  'Carla',  'Ramos',     'UsuarioGen');
 
 -- Subtipos
-INSERT INTO adminpais (email_usuario, fecha_asignacion) VALUES
-  ('admin.usa@mundial.com', '2026-01-15');
+INSERT INTO adminpais (email_usuario, fecha_asignacion, nombre_pais) VALUES
+  ('admin.usa@mundial.com',    '2026-01-15', 'USA'),
+  ('admin.canada@mundial.com', '2026-01-15', 'Canada'),
+  ('admin.mexico@mundial.com', '2026-01-15', 'Mexico');
 
 INSERT INTO funcionario (email_usuario, numero_legajo, nombre_pais) VALUES
   ('func1@mundial.com', 'F-001', 'USA'),
@@ -43,6 +47,8 @@ INSERT INTO usuariogen (email_usuario, fecha_registro, estado_verificacion) VALU
 -- ---------------------------------------------------------------------
 INSERT INTO direccion (email_usuario, pais, localidad, calle, numero, codigo_postal) VALUES
   ('admin.usa@mundial.com', 'USA',       'New York',    '5th Avenue',  '101', '10001'),
+  ('admin.canada@mundial.com', 'Canada', 'Toronto',     'Bay Street',  '100', 'M5J 2N8'),
+  ('admin.mexico@mundial.com', 'Mexico', 'Ciudad de Mexico', 'Paseo de la Reforma', '222', '06600'),
   ('func1@mundial.com',     'USA',       'New York',    'Broadway',    '202', '10002'),
   ('func2@mundial.com',     'USA',       'New Jersey',  'Main St',     '303', '07030'),
   ('ana@mail.com',          'Uruguay',   'Montevideo',  '18 de Julio', '1234','11200'),
@@ -54,6 +60,8 @@ INSERT INTO direccion (email_usuario, pais, localidad, calle, numero, codigo_pos
 -- ---------------------------------------------------------------------
 INSERT INTO documento (documento, pais, tipo, email_usuario) VALUES
   ('USA-PAS-1001', 'USA',       'Pasaporte', 'admin.usa@mundial.com'),
+  ('CAN-PAS-1002', 'Canada',    'Pasaporte', 'admin.canada@mundial.com'),
+  ('MEX-PAS-1003', 'Mexico',    'Pasaporte', 'admin.mexico@mundial.com'),
   ('USA-DNI-2001', 'USA',       'DNI',       'func1@mundial.com'),
   ('USA-DNI-2002', 'USA',       'DNI',       'func2@mundial.com'),
   ('UY-CI-3001',   'Uruguay',   'CI',        'ana@mail.com'),
@@ -64,11 +72,13 @@ INSERT INTO documento (documento, pais, tipo, email_usuario) VALUES
 -- TELEFONO (1:N por usuario)
 -- ---------------------------------------------------------------------
 INSERT INTO telefono (numero, email_usuario) VALUES
+  ('+1 212 555 0101', 'admin.usa@mundial.com'),
+  ('+1 416 555 0102', 'admin.canada@mundial.com'),
+  ('+52 55 5555 0103','admin.mexico@mundial.com'),
   ('+598 99 111 222', 'ana@mail.com'),
   ('+598 98 333 444', 'ana@mail.com'),
   ('+54 11 5555 6666','bruno@mail.com'),
-  ('+598 99 777 888', 'carla@mail.com'),
-  ('+1 212 000 1111', 'admin.usa@mundial.com');
+  ('+598 99 777 888', 'carla@mail.com');
 
 -- ---------------------------------------------------------------------
 -- DISPOSITIVO (cada uno vinculado obligatoriamente a un funcionario)
@@ -88,16 +98,51 @@ INSERT INTO equipo (id, nombre, pais) VALUES
   (5, 'USA',       'USA');
 
 -- ---------------------------------------------------------------------
--- ESTADIO + SECTORES (A, B, C, D)
+-- ESTADIOS SEDE 2026 + SECTORES (CAT 1, CAT 2, CAT 3, CAT 4)
+-- La capacidad oficial se distribuye 25% / 30% / 30% / 15%.
+-- Como sector.costo_entrada admite un solo valor, se usa el punto medio
+-- de cada rango de precios proporcionado.
 -- ---------------------------------------------------------------------
 INSERT INTO estadio (id, nombre, pais, ciudad) VALUES
-  (1, 'MetLife Stadium', 'USA', 'East Rutherford');
+  (1,  'New York New Jersey Stadium',    'USA',    'New York / New Jersey'),
+  (2,  'Toronto Stadium',                 'Canada', 'Toronto'),
+  (3,  'BC Place Vancouver',              'Canada', 'Vancouver'),
+  (4,  'Guadalajara Stadium',             'Mexico', 'Guadalajara'),
+  (5,  'Mexico City Stadium',             'Mexico', 'Ciudad de Mexico'),
+  (6,  'Monterrey Stadium',               'Mexico', 'Monterrey'),
+  (7,  'Atlanta Stadium',                 'USA',    'Atlanta'),
+  (8,  'Boston Stadium',                  'USA',    'Boston'),
+  (9,  'Dallas Stadium',                  'USA',    'Dallas'),
+  (10, 'Houston Stadium',                 'USA',    'Houston'),
+  (11, 'Kansas City Stadium',             'USA',    'Kansas City'),
+  (12, 'Los Angeles Stadium',             'USA',    'Los Angeles'),
+  (13, 'Miami Stadium',                   'USA',    'Miami'),
+  (14, 'Philadelphia Stadium',            'USA',    'Philadelphia'),
+  (15, 'San Francisco Bay Area Stadium',  'USA',    'San Francisco Bay Area'),
+  (16, 'Seattle Stadium',                 'USA',    'Seattle');
 
 INSERT INTO sector (id, codigo, capacidad_maxima, costo_entrada, id_estadio) VALUES
-  (1, 'A', 100, 250.00, 1),
-  (2, 'B', 150, 180.00, 1),
-  (3, 'C', 200, 120.00, 1),
-  (4, 'D',  50, 400.00, 1);
+  (1, 'CAT 1', 20165, 3495.00, 1),
+  (2, 'CAT 2', 24198, 2337.50, 1),
+  (3, 'CAT 3', 24198, 1502.50, 1),
+  (4, 'CAT 4', 12102, 1045.00, 1);
+
+INSERT INTO sector (codigo, capacidad_maxima, costo_entrada, id_estadio) VALUES
+  ('CAT 1', 10759, 1095.00, 2), ('CAT 2', 12911, 787.50, 2), ('CAT 3', 12911, 435.00, 2), ('CAT 4', 6455, 207.50, 2),
+  ('CAT 1', 13124, 500.00, 3),  ('CAT 2', 15749, 380.00, 3), ('CAT 3', 15749, 180.00, 3), ('CAT 4', 7875, 115.00, 3),
+  ('CAT 1', 11416, 395.00, 4),  ('CAT 2', 13699, 297.50, 4), ('CAT 3', 13699, 137.50, 4), ('CAT 4', 6850, 67.50, 4),
+  ('CAT 1', 20206, 1117.50, 5), ('CAT 2', 24247, 800.00, 5), ('CAT 3', 24247, 442.50, 5), ('CAT 4', 12124, 215.00, 5),
+  ('CAT 1', 12811, 357.50, 6),  ('CAT 2', 15373, 270.00, 6), ('CAT 3', 15373, 127.50, 6), ('CAT 4', 7686, 82.50, 6),
+  ('CAT 1', 17059, 1487.50, 7), ('CAT 2', 20472, 1042.50, 7), ('CAT 3', 20472, 400.00, 7), ('CAT 4', 10236, 240.00, 7),
+  ('CAT 1', 16036, 767.50, 8),  ('CAT 2', 19244, 537.50, 8), ('CAT 3', 19244, 312.50, 8), ('CAT 4', 9622, 167.50, 8),
+  ('CAT 1', 17662, 1612.50, 9), ('CAT 2', 21194, 1127.50, 9), ('CAT 3', 21194, 437.50, 9), ('CAT 4', 10599, 257.50, 9),
+  ('CAT 1', 17194, 500.00, 10), ('CAT 2', 20633, 380.00, 10), ('CAT 3', 20633, 180.00, 10), ('CAT 4', 10317, 115.00, 10),
+  ('CAT 1', 17261, 767.50, 11), ('CAT 2', 20713, 537.50, 11), ('CAT 3', 20713, 312.50, 11), ('CAT 4', 10358, 167.50, 11),
+  ('CAT 1', 17623, 1677.50, 12), ('CAT 2', 21147, 1202.50, 12), ('CAT 3', 21147, 667.50, 12), ('CAT 4', 10575, 310.00, 12),
+  ('CAT 1', 16119, 832.50, 13), ('CAT 2', 19343, 582.50, 13), ('CAT 3', 19343, 340.00, 13), ('CAT 4', 9673, 177.50, 13),
+  ('CAT 1', 17081, 542.50, 14), ('CAT 2', 20497, 410.00, 14), ('CAT 3', 20497, 197.50, 14), ('CAT 4', 10249, 122.50, 14),
+  ('CAT 1', 17206, 642.50, 15), ('CAT 2', 20648, 482.50, 15), ('CAT 3', 20648, 227.50, 15), ('CAT 4', 10325, 122.50, 15),
+  ('CAT 1', 16731, 500.00, 16), ('CAT 2', 20077, 380.00, 16), ('CAT 3', 20077, 180.00, 16), ('CAT 4', 10040, 115.00, 16);
 
 -- ---------------------------------------------------------------------
 -- EVENTO (Uruguay vs Argentina) + sectores habilitados (A, B, C)
@@ -119,12 +164,12 @@ INSERT INTO funcionario_sector_evento (email_funcionario, id_evento, id_sector) 
 
 -- ---------------------------------------------------------------------
 -- VENTAS (comision 5%, tasa congelada en comision_aplicada)
---   Venta 1: Ana compra 2 entradas (A=250 + B=180 = 430 ; +5% = 451.50)
---   Venta 2: Carla compra 3 entradas en C (120 c/u = 360 ; +5% = 378.00)
+--   Venta 1: Ana compra 2 entradas (CAT 1 + CAT 2; +5% de comision)
+--   Venta 2: Carla compra 3 entradas en CAT 3 (+5% de comision)
 -- ---------------------------------------------------------------------
 INSERT INTO venta (id, fecha, estado, monto_total, comision_aplicada, email_usuario) VALUES
-  (1, '2026-06-10 14:30:00', 'paga', 451.50, 5.00, 'ana@mail.com'),
-  (2, '2026-06-11 09:15:00', 'paga', 378.00, 5.00, 'carla@mail.com');
+  (1, '2026-06-10 14:30:00', 'paga', 6124.13, 5.00, 'ana@mail.com'),
+  (2, '2026-06-11 09:15:00', 'paga', 4732.88, 5.00, 'carla@mail.com');
 
 -- ---------------------------------------------------------------------
 -- ENTRADAS
