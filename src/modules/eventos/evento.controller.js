@@ -10,20 +10,21 @@ export async function listar(req, res, next) {
 
 export async function crear(req, res, next) {
   try {
-    const resultado = await eventoService.crear(req.body);
+    const resultado = await eventoService.crear(req.body, req.usuario.email);
     res.status(201).json(resultado);
   } catch (err) {
     next(err);
   }
 }
 
-export async function habilitarSector(req, res, next) {
+export async function habilitarSectores(req, res, next) {
   try {
     const { id } = req.params;
 
-    const resultado = await eventoService.habilitarSector(
+    const resultado = await eventoService.habilitarSectores(
       id,
-      req.body.idSector
+      req.body,
+      req.usuario.email
     );
 
     res.json(resultado);
@@ -35,6 +36,19 @@ export async function habilitarSector(req, res, next) {
 export async function rankingVentas(req, res, next) {
   try {
     res.json(await eventoService.rankingVentas());
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function actualizar(req, res, next) {
+  try {
+    const resultado = await eventoService.actualizar(
+      req.params.id,
+      req.body,
+      req.usuario.email
+    );
+    res.json(resultado);
   } catch (err) {
     next(err);
   }

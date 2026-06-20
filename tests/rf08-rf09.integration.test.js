@@ -5,7 +5,7 @@ import pool from '../src/config/db.js';
 
 const TEST_PREFIX = `RF08_TEST_${Date.now()}`;
 
-test('RF-08 - gestion completa de estadios por AdminPais', async (t) => {
+test('RF-08 y RF-09 - estadios, jurisdiccion y sectores', async (t) => {
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const { port } = server.address();
