@@ -9,8 +9,11 @@ export async function findByEmail(email) {
       u.password_hash AS password,
       u.nombre,
       u.apellido,
-      u.rol
+      u.rol,
+      COALESCE(ap.nombre_pais, f.nombre_pais) AS nombre_pais
     FROM usuario u
+    LEFT JOIN adminpais ap ON ap.email_usuario = u.email
+    LEFT JOIN funcionario f ON f.email_usuario = u.email
     WHERE u.email = ?`,
     [email]
   );
@@ -81,8 +84,8 @@ export async function createAdminPais(datos) {
     );
 
     await connection.query(
-      'INSERT INTO adminpais (email_usuario, fecha_asignacion) VALUES (?, ?)',
-      [datos.email, datos.fecha_asignacion]
+      'INSERT INTO adminpais (email_usuario, fecha_asignacion, nombre_pais) VALUES (?, ?, ?)',
+      [datos.email, datos.fecha_asignacion, datos.nombre_pais]
     );
 
     await connection.query(

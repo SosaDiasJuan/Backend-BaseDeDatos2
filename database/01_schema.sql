@@ -50,9 +50,12 @@ CREATE TABLE usuario (
 CREATE TABLE adminpais (
   email_usuario    VARCHAR(255) NOT NULL,
   fecha_asignacion DATE NOT NULL,
+  nombre_pais      VARCHAR(100) NOT NULL,
   PRIMARY KEY (email_usuario),
   CONSTRAINT fk_adminpais_usuario FOREIGN KEY (email_usuario)
-    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE
+    REFERENCES usuario(email) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_adminpais_pais FOREIGN KEY (nombre_pais)
+    REFERENCES pais(nombre) ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -178,7 +181,8 @@ CREATE TABLE sector (
   UNIQUE KEY uq_sector_estadio (id_estadio, codigo),
   CONSTRAINT fk_sector_estadio FOREIGN KEY (id_estadio)
     REFERENCES estadio(id) ON UPDATE CASCADE,
-  CONSTRAINT chk_sector_capacidad CHECK (capacidad_maxima > 0)
+  CONSTRAINT chk_sector_capacidad CHECK (capacidad_maxima > 0),
+  CONSTRAINT chk_sector_costo CHECK (costo_entrada >= 0)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

@@ -60,8 +60,17 @@ export async function registrarComoAdmin(datos) {
       nombre_pais: String(datos.nombre_pais).trim(),
     });
   } else if (datos.rol === 'Administrador') {
+    if (!datos.nombre_pais) {
+      const err = new Error('nombre_pais es obligatorio para Administrador');
+      err.status = 400;
+      throw err;
+    }
     const fecha = datos.fecha_asignacion || new Date().toISOString().split('T')[0];
-    usuario = await usuarioRepo.createAdminPais({ ...base, fecha_asignacion: fecha });
+    usuario = await usuarioRepo.createAdminPais({
+      ...base,
+      fecha_asignacion: fecha,
+      nombre_pais: String(datos.nombre_pais).trim(),
+    });
   } else {
     usuario = await usuarioRepo.createUsuarioGen(base);
   }
