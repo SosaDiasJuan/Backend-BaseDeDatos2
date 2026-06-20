@@ -23,3 +23,12 @@ export function requiereRol(rol) {
     next();
   };
 }
+
+export function requiereUnoDeLosRoles(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.usuario?.rol)) {
+      return res.status(403).json({ error: 'No tiene permisos para realizar esta operacion' });
+    }
+    next();
+  };
+}

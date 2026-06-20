@@ -1,163 +1,334 @@
 import pool from '../../config/db.js';
 
 export async function listar() {
-
   const [rows] = await pool.query(`
     SELECT
       e.id,
       e.fecha,
       e.hora,
-
+      e.id_estadio,
       est.nombre AS estadio,
-
-      local.nombre AS equipo_local,
-      visitante.nombre AS equipo_visitante,
-
+      est.pais,
+      e.id_equipo_local,
+      equipo_local.nombre AS equipo_local,
+      e.id_equipo_visitante,
+      equipo_visitante.nombre AS equipo_visitante,
+      s.id AS id_sector,
       s.codigo AS sector,
       s.costo_entrada AS precio,
-
-      (
-        s.capacidad_maxima -
-        COUNT(ent.id)
-      ) AS disponibilidad
-
+      GREATEST(s.capacidad_maxima - COUNT(ent.id), 0) AS disponibilidad
     FROM evento e
-
-    JOIN estadio est
-      ON est.id = e.id_estadio
-
-    JOIN equipo local
-      ON local.id = e.id_equipo_local
-
-    JOIN equipo visitante
-      ON visitante.id = e.id_equipo_visitante
-
-    JOIN evento_sector es
-      ON es.id_evento = e.id
-
-    JOIN sector s
-      ON s.id = es.id_sector
-
+    JOIN estadio est ON est.id = e.id_estadio
+    JOIN equipo equipo_local ON equipo_local.id = e.id_equipo_local
+    JOIN equipo equipo_visitante ON equipo_visitante.id = e.id_equipo_visitante
+    JOIN evento_sector es ON es.id_evento = e.id
+    JOIN sector s ON s.id = es.id_sector
     LEFT JOIN entrada ent
       ON ent.id_evento = e.id
       AND ent.id_sector = s.id
-
-    GROUP BY
-      e.id,
-      s.id
-
-    ORDER BY
-      e.fecha,
-      e.hora,
-      s.codigo
+    GROUP BY e.id, s.id
+    ORDER BY e.fecha, e.hora, e.id, s.codigo
   `);
 
   return rows;
 }
 
-export async function existeSolape(
-  idEstadio,
-  fecha,
-  hora
-) {
+export async function actualizarConSectores(idEvento, datos, duracionReservaMinutos) {
+  const connection = await pool.getConnection();
 
-  const [rows] = await pool.query(
-    `
-    SELECT id
-    FROM evento
-    WHERE id_estadio = ?
-      AND fecha = ?
-      AND hora = ?
-    `,
-    [idEstadio, fecha, hora]
-  );
+  try {
+    await connection.beginTransaction();
 
-  return rows.length > 0;
+    const [eventos] = await connection.query(
+      `SELECT e.id_estadio, est.pais
+       FROM evento e
+       JOIN estadio est ON est.id = e.id_estadio
+       WHERE e.id = ?
+       FOR UPDATE`,
+      [idEvento]
+    );
+    if (eventos.length === 0) lanzarError('EVENTO_NO_ENCONTRADO', 'Evento no encontrado');
+
+    const [administradores] = await connection.query(
+      'SELECT nombre_pais FROM adminpais WHERE email_usuario = ?',
+      [datos.email_admin]
+    );
+    if (administradores.length === 0) {
+      lanzarError('ADMIN_NO_ENCONTRADO', 'El administrador no tiene una jurisdiccion asignada');
+    }
+    const jurisdiccion = administradores[0].nombre_pais;
+    if (!mismoTexto(eventos[0].pais, jurisdiccion)) {
+      lanzarError('FUERA_DE_JURISDICCION', 'No puede editar eventos fuera de su jurisdiccion');
+    }
+
+    const [estadios] = await connection.query(
+      'SELECT id, pais FROM estadio WHERE id = ? FOR UPDATE',
+      [datos.id_estadio]
+    );
+    if (estadios.length === 0) lanzarError('ESTADIO_NO_ENCONTRADO', 'Estadio no encontrado');
+    if (!mismoTexto(estadios[0].pais, jurisdiccion)) {
+      lanzarError('FUERA_DE_JURISDICCION', 'El nuevo estadio esta fuera de su jurisdiccion');
+    }
+
+    await verificarEquiposDisponibles(connection, datos, idEvento);
+
+    await verificarSectores(connection, datos.id_estadio, datos.ids_sectores);
+
+    const [solapes] = await connection.query(
+      `SELECT id
+       FROM evento
+       WHERE id_estadio = ?
+         AND id <> ?
+         AND ABS(TIMESTAMPDIFF(
+           MINUTE,
+           TIMESTAMP(fecha, hora),
+           TIMESTAMP(?, ?)
+         )) < ?
+       LIMIT 1`,
+      [datos.id_estadio, idEvento, datos.fecha, datos.hora, duracionReservaMinutos]
+    );
+    if (solapes.length > 0) {
+      lanzarError('EVENTO_SOLAPADO', 'Ya existe un evento con horario solapado en ese estadio');
+    }
+
+    const [actuales] = await connection.query(
+      'SELECT id_sector FROM evento_sector WHERE id_evento = ? FOR UPDATE',
+      [idEvento]
+    );
+    const idsActuales = actuales.map((fila) => Number(fila.id_sector));
+    const idsAEliminar = idsActuales.filter((id) => !datos.ids_sectores.includes(id));
+    if (idsAEliminar.length > 0) {
+      await connection.query(
+        'DELETE FROM evento_sector WHERE id_evento = ? AND id_sector IN (?)',
+        [idEvento, idsAEliminar]
+      );
+    }
+
+    await connection.query(
+      `UPDATE evento
+       SET fecha = ?, hora = ?, id_estadio = ?,
+           id_equipo_local = ?, id_equipo_visitante = ?
+       WHERE id = ?`,
+      [
+        datos.fecha,
+        datos.hora,
+        datos.id_estadio,
+        datos.id_equipo_local,
+        datos.id_equipo_visitante,
+        idEvento,
+      ]
+    );
+    await insertarSectores(connection, idEvento, datos.ids_sectores, true);
+    await connection.commit();
+
+    return { id: idEvento, sectores_habilitados: datos.ids_sectores };
+  } catch (err) {
+    await connection.rollback();
+    if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+      lanzarError(
+        'SECTOR_EN_USO',
+        'No se puede quitar un sector que ya tiene entradas emitidas'
+      );
+    }
+    throw err;
+  } finally {
+    connection.release();
+  }
 }
 
-export async function crear(datos) {
+export async function crearConSectores(datos, duracionReservaMinutos) {
+  const connection = await pool.getConnection();
 
-  const [result] = await pool.query(
-    `
-    INSERT INTO evento
-    (
-      fecha,
-      hora,
-      id_estadio,
-      email_admin,
-      id_equipo_local,
-      id_equipo_visitante
-    )
-    VALUES (?, ?, ?, ?, ?, ?)
-    `,
-    [
-      datos.fecha,
-      datos.hora,
-      datos.id_estadio,
-      datos.email_admin,
-      datos.id_equipo_local,
-      datos.id_equipo_visitante
-    ]
-  );
+  try {
+    await connection.beginTransaction();
 
-  return {
-    id: result.insertId
-  };
+    // El bloqueo del estadio serializa altas concurrentes en el mismo lugar.
+    const [estadios] = await connection.query(
+      'SELECT id, pais FROM estadio WHERE id = ? FOR UPDATE',
+      [datos.id_estadio]
+    );
+    if (estadios.length === 0) lanzarError('ESTADIO_NO_ENCONTRADO', 'Estadio no encontrado');
+
+    const [administradores] = await connection.query(
+      'SELECT nombre_pais FROM adminpais WHERE email_usuario = ?',
+      [datos.email_admin]
+    );
+    if (administradores.length === 0) {
+      lanzarError('ADMIN_NO_ENCONTRADO', 'El administrador no tiene una jurisdiccion asignada');
+    }
+    if (!mismoTexto(estadios[0].pais, administradores[0].nombre_pais)) {
+      lanzarError('FUERA_DE_JURISDICCION', 'El estadio esta fuera de la jurisdiccion del administrador');
+    }
+
+    await verificarEquiposDisponibles(connection, datos);
+
+    await verificarSectores(connection, datos.id_estadio, datos.ids_sectores);
+
+    const [solapes] = await connection.query(
+      `SELECT id
+       FROM evento
+       WHERE id_estadio = ?
+         AND ABS(TIMESTAMPDIFF(
+           MINUTE,
+           TIMESTAMP(fecha, hora),
+           TIMESTAMP(?, ?)
+         )) < ?
+       LIMIT 1`,
+      [datos.id_estadio, datos.fecha, datos.hora, duracionReservaMinutos]
+    );
+    if (solapes.length > 0) {
+      lanzarError('EVENTO_SOLAPADO', 'Ya existe un evento con horario solapado en ese estadio');
+    }
+
+    const [resultado] = await connection.query(
+      `INSERT INTO evento
+        (fecha, hora, id_estadio, email_admin, id_equipo_local, id_equipo_visitante)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        datos.fecha,
+        datos.hora,
+        datos.id_estadio,
+        datos.email_admin,
+        datos.id_equipo_local,
+        datos.id_equipo_visitante,
+      ]
+    );
+
+    await insertarSectores(connection, resultado.insertId, datos.ids_sectores);
+    await connection.commit();
+
+    return {
+      id: resultado.insertId,
+      sectores_habilitados: datos.ids_sectores,
+    };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
 }
 
-export async function habilitarSector(
-  idEvento,
-  idSector
-) {
+export async function habilitarSectores(idEvento, idsSectores, emailAdmin) {
+  const connection = await pool.getConnection();
 
-  await pool.query(
-    `
-    INSERT INTO evento_sector
-    (
-      id_evento,
-      id_sector
-    )
-    VALUES (?, ?)
-    `,
-    [
-      idEvento,
-      idSector
-    ]
-  );
+  try {
+    await connection.beginTransaction();
+    const [eventos] = await connection.query(
+      `SELECT e.id_estadio, est.pais
+       FROM evento e
+       JOIN estadio est ON est.id = e.id_estadio
+       WHERE e.id = ?
+       FOR UPDATE`,
+      [idEvento]
+    );
+    if (eventos.length === 0) lanzarError('EVENTO_NO_ENCONTRADO', 'Evento no encontrado');
 
-  return {
-    mensaje: 'Sector habilitado'
-  };
+    const [administradores] = await connection.query(
+      'SELECT nombre_pais FROM adminpais WHERE email_usuario = ?',
+      [emailAdmin]
+    );
+    if (administradores.length === 0) {
+      lanzarError('ADMIN_NO_ENCONTRADO', 'El administrador no tiene una jurisdiccion asignada');
+    }
+    if (!mismoTexto(eventos[0].pais, administradores[0].nombre_pais)) {
+      lanzarError('FUERA_DE_JURISDICCION', 'No puede modificar eventos fuera de su jurisdiccion');
+    }
+
+    await verificarSectores(connection, eventos[0].id_estadio, idsSectores);
+    await insertarSectores(connection, idEvento, idsSectores, true);
+    await connection.commit();
+
+    return { id_evento: idEvento, sectores_habilitados: idsSectores };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
 }
 
 export async function rankingVentas() {
-
-  const [rows] = await pool.query(
-    `
+  const [rows] = await pool.query(`
     SELECT
       e.id,
       e.fecha,
       e.hora,
-      local.nombre AS equipo_local,
-      visitante.nombre AS equipo_visitante,
+      equipo_local.nombre AS equipo_local,
+      equipo_visitante.nombre AS equipo_visitante,
       COUNT(en.id) AS entradas_vendidas
-
     FROM evento e
-
-    JOIN equipo local
-      ON local.id = e.id_equipo_local
-
-    JOIN equipo visitante
-      ON visitante.id = e.id_equipo_visitante
-
-    LEFT JOIN entrada en
-      ON en.id_evento = e.id
-
+    JOIN equipo equipo_local ON equipo_local.id = e.id_equipo_local
+    JOIN equipo equipo_visitante ON equipo_visitante.id = e.id_equipo_visitante
+    LEFT JOIN entrada en ON en.id_evento = e.id
     GROUP BY e.id
-
-    ORDER BY entradas_vendidas DESC
-    `
-  );
+    ORDER BY entradas_vendidas DESC, e.fecha, e.hora, e.id
+  `);
 
   return rows;
+}
+
+async function verificarSectores(connection, idEstadio, idsSectores) {
+  const [sectores] = await connection.query(
+    'SELECT id FROM sector WHERE id_estadio = ? AND id IN (?) FOR UPDATE',
+    [idEstadio, idsSectores]
+  );
+  if (sectores.length !== idsSectores.length) {
+    lanzarError('SECTOR_INVALIDO', 'Todos los sectores deben pertenecer al estadio del evento');
+  }
+}
+
+async function verificarEquiposDisponibles(connection, datos, idEventoExcluir = null) {
+  // Bloquear los equipos serializa altas concurrentes incluso si son en estadios distintos.
+  const [equipos] = await connection.query(
+    'SELECT id FROM equipo WHERE id IN (?, ?) ORDER BY id FOR UPDATE',
+    [datos.id_equipo_local, datos.id_equipo_visitante]
+  );
+  if (equipos.length !== 2) lanzarError('EQUIPO_NO_ENCONTRADO', 'Uno de los equipos no existe');
+
+  const excluirEvento = idEventoExcluir == null ? '' : 'AND id <> ?';
+  const parametros = [
+    datos.fecha,
+    datos.id_equipo_local,
+    datos.id_equipo_visitante,
+    datos.id_equipo_local,
+    datos.id_equipo_visitante,
+    ...(idEventoExcluir == null ? [] : [idEventoExcluir]),
+  ];
+  const [ocupados] = await connection.query(
+    `SELECT id
+     FROM evento
+     WHERE fecha = ?
+       AND (
+         id_equipo_local IN (?, ?)
+         OR id_equipo_visitante IN (?, ?)
+       )
+       ${excluirEvento}
+     LIMIT 1`,
+    parametros
+  );
+  if (ocupados.length > 0) {
+    lanzarError(
+      'EQUIPO_NO_DISPONIBLE',
+      'Uno de los equipos ya tiene un evento programado para esa fecha'
+    );
+  }
+}
+
+async function insertarSectores(connection, idEvento, idsSectores, ignorarExistentes = false) {
+  const modificador = ignorarExistentes ? 'IGNORE ' : '';
+  await connection.query(
+    `INSERT ${modificador}INTO evento_sector (id_evento, id_sector) VALUES ?`,
+    [idsSectores.map((idSector) => [idEvento, idSector])]
+  );
+}
+
+function mismoTexto(a, b) {
+  return String(a).localeCompare(String(b), undefined, { sensitivity: 'base' }) === 0;
+}
+
+function lanzarError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  throw err;
 }
