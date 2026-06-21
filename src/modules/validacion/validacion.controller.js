@@ -1,10 +1,13 @@
 import * as validacionService from './validacion.service.js';
 
-export async function dispositivosDe(req, res, next) {
+export async function dispositivosMios(req, res, next) {
   try {
-    const { email } = req.params;
-    res.json(await validacionService.dispositivosDe(email));
+    res.json(await validacionService.dispositivosDe(req.usuario.email));
   } catch (err) { next(err); }
 }
 
-// TODO: validar (POST /).
+export async function validar(req, res, next) {
+  try {
+    res.json(await validacionService.validar(req.body, req.usuario.email));
+  } catch (err) { next(err); }
+}

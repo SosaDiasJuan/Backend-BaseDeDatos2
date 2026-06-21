@@ -427,6 +427,55 @@ test('RF-16 a RF-22 - venta de entradas', async (t) => {
         assert.equal(Number(comprador.entradas_compradas), 2);
       }
     });
+
+    await t.test('completa pago y emision en una unica operacion atomica', async () => {
+      const creada = await request('/ventas', {
+        method: 'POST',
+        auth: tokenSegundo,
+        body: {
+          id_evento: eventoTorneoId,
+          items: [{ id_sector: sectorCancelable, cantidad: 1 }],
+        },
+      });
+      assert.equal(creada.status, 201);
+      ventas.push(creada.data.id);
+      const [[antes]] = await pool.query(
+        'SELECT estado, fecha_confirmacion, fecha_pago FROM venta WHERE id = ?',
+        [creada.data.id]
+      );
+      assert.equal(antes.estado, 'pendiente');
+      assert.equal(antes.fecha_confirmacion, null);
+      assert.equal(antes.fecha_pago, null);
+      const [[sinEntradas]] = await pool.query(
+        'SELECT COUNT(*) AS cantidad FROM entrada WHERE id_venta = ?',
+        [creada.data.id]
+      );
+      assert.equal(Number(sinEntradas.cantidad), 0);
+
+      const completada = await request(`/ventas/${creada.data.id}/completar`, {
+        method: 'POST', auth: tokenSegundo,
+      });
+      assert.equal(completada.status, 200);
+      assert.equal(completada.data.estado, 'paga');
+      const [[despues]] = await pool.query(
+        'SELECT estado, fecha_confirmacion, fecha_pago FROM venta WHERE id = ?',
+        [creada.data.id]
+      );
+      assert.equal(despues.estado, 'paga');
+      assert.ok(despues.fecha_confirmacion);
+      assert.ok(despues.fecha_pago);
+      const [[conEntradas]] = await pool.query(
+        "SELECT COUNT(*) AS cantidad FROM entrada WHERE id_venta = ? AND estado = 'emitida'",
+        [creada.data.id]
+      );
+      assert.equal(Number(conEntradas.cantidad), 1);
+
+      const repetida = await request(`/ventas/${creada.data.id}/completar`, {
+        method: 'POST', auth: tokenSegundo,
+      });
+      assert.equal(repetida.status, 409);
+      assert.equal(repetida.data.code, 'ESTADO_INVALIDO');
+    });
   } finally {
     console.error = originalConsoleError;
     if (estadioId) {

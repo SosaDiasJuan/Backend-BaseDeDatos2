@@ -74,6 +74,15 @@ export async function pagar(id, emailUsuario) {
   return ventaRepo.pagarVenta(normalizarId(id, 'Id de venta invalido'), emailUsuario);
 }
 
+export async function completar(id, emailUsuario) {
+  await vencerVentas();
+  return ventaRepo.completarVenta(
+    normalizarId(id, 'Id de venta invalido'),
+    emailUsuario,
+    reglasConfirmacion
+  );
+}
+
 export async function cancelar(id, emailUsuario) {
   return ventaRepo.cancelarVenta(normalizarId(id, 'Id de venta invalido'), emailUsuario);
 }

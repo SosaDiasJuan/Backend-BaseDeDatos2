@@ -177,8 +177,8 @@ VALUES
    'paga', 4732.88, 5.00, 'carla@mail.com', 1),
   (3, NOW(), NULL, NULL, NULL,
    'pendiente', 1577.63, 5.00, 'bruno@mail.com', 1),
-  (4, NOW(), NOW(), NULL, NULL,
-   'confirmada', 1577.63, 5.00, 'bruno@mail.com', 1),
+  (4, NOW(), NULL, NULL, NOW(),
+   'cancelada', 1577.63, 5.00, 'bruno@mail.com', 1),
   (5, NOW(), NOW(), NULL, NOW(),
    'cancelada', 1577.63, 5.00, 'ana@mail.com', 1);
 
@@ -202,7 +202,7 @@ INSERT INTO entrada (id, estado, nro_transferencias, id_venta, email_propietario
   (3, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
   (4, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
   (5, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
-  (6, 'emitida',   0, 4, 'bruno@mail.com', 1, 3),
+  (6, 'cancelada', 0, 4, 'bruno@mail.com', 1, 3),
   (7, 'cancelada', 0, 5, 'ana@mail.com',   1, 3);
 
 -- ---------------------------------------------------------------------

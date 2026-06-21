@@ -17,6 +17,11 @@ router.post(
   controller.habilitarSectores
 );
 
+router.get('/:id/asignaciones', autenticar, requiereRol('Administrador'), controller.asignaciones);
+router.put('/:id/asignaciones', autenticar, requiereRol('Administrador'), controller.guardarAsignaciones);
+router.get('/:id/cobertura-validacion', autenticar, requiereRol('Administrador'), controller.coberturaValidacion);
+router.post('/:id/cerrar', autenticar, requiereRol('Administrador'), controller.cerrar);
+
 router.get(
   '/ranking/ventas',
   autenticar,
