@@ -15,6 +15,7 @@ router.get(
 );
 router.post('/:id/confirmar', autenticar, requiereRol('UsuarioGen'), ctrl.confirmar);
 router.post('/:id/pagar', autenticar, requiereRol('UsuarioGen'), ctrl.pagar);
+router.post('/:id/completar', autenticar, requiereRol('UsuarioGen'), ctrl.completar);
 router.post('/:id/cancelar', autenticar, requiereRol('UsuarioGen'), ctrl.cancelar);
 router.get('/:id', autenticar, requiereRol('UsuarioGen'), ctrl.obtener);
 

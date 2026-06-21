@@ -52,6 +52,52 @@ export async function rankingVentas() {
   return repository.rankingVentas();
 }
 
+export async function asignaciones(idEvento, emailAdmin) {
+  try {
+    return await repository.obtenerAsignaciones(normalizarId(idEvento, 'Id de evento invalido'), emailAdmin);
+  } catch (err) { traducirError(err); }
+}
+
+export async function guardarAsignaciones(idEvento, datos = {}, emailAdmin) {
+  const id = normalizarId(idEvento, 'Id de evento invalido');
+  if (!Array.isArray(datos.asignaciones)) {
+    const err = new Error('Las asignaciones deben ser una lista');
+    err.status = 400;
+    throw err;
+  }
+  const asignaciones = datos.asignaciones.map((item) => ({
+    email_funcionario: String(item.email_funcionario || '').trim().toLowerCase(),
+    id_sector: normalizarId(item.id_sector, 'Id de sector invalido'),
+  }));
+  if (asignaciones.some((item) => !item.email_funcionario)) {
+    const err = new Error('El funcionario es obligatorio');
+    err.status = 400;
+    throw err;
+  }
+  const claves = asignaciones.map((item) => `${item.email_funcionario}|${item.id_sector}`);
+  if (new Set(claves).size !== claves.length) {
+    const err = new Error('Hay asignaciones duplicadas');
+    err.code = 'ASIGNACION_DUPLICADA';
+    err.status = 400;
+    throw err;
+  }
+  try {
+    return await repository.reemplazarAsignaciones(id, asignaciones, emailAdmin);
+  } catch (err) { traducirError(err); }
+}
+
+export async function coberturaValidacion(idEvento, emailAdmin) {
+  try {
+    return await repository.obtenerCobertura(normalizarId(idEvento, 'Id de evento invalido'), emailAdmin);
+  } catch (err) { traducirError(err); }
+}
+
+export async function cerrar(idEvento, emailAdmin) {
+  try {
+    return await repository.cerrarEvento(normalizarId(idEvento, 'Id de evento invalido'), emailAdmin);
+  } catch (err) { traducirError(err); }
+}
+
 function normalizarEvento(datos) {
   const idEstadio = normalizarId(datos.id_estadio, 'El estadio es obligatorio');
   const idEquipoLocal = normalizarId(datos.id_equipo_local, 'El equipo local es obligatorio');
@@ -138,5 +184,10 @@ function traducirError(err) {
   if (err.code === 'ADMIN_NO_ENCONTRADO') err.status = 403;
   if (['EQUIPO_NO_ENCONTRADO', 'SECTOR_INVALIDO'].includes(err.code)) err.status = 400;
   if (err.code === 'SECTOR_EN_USO') err.status = 409;
+  if (err.code === 'EVENTO_CERRADO') err.status = 409;
+  if (err.code === 'EVENTO_SIN_ASIGNACIONES') err.status = 409;
+  if (err.code === 'SECTORES_SIN_VALIDAR') err.status = 409;
+  if (err.code === 'FUNCIONARIO_INVALIDO') err.status = 400;
+  if (err.code === 'ASIGNACION_DUPLICADA') err.status = 400;
   throw err;
 }

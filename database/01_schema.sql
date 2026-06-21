@@ -197,6 +197,8 @@ CREATE TABLE evento (
   email_admin         VARCHAR(255) NOT NULL,
   id_equipo_local     INT  NOT NULL,
   id_equipo_visitante INT  NOT NULL,
+  cerrado             BOOLEAN NOT NULL DEFAULT FALSE,
+  fecha_cierre        DATETIME NULL,
   PRIMARY KEY (id),
   CONSTRAINT fk_evento_estadio   FOREIGN KEY (id_estadio)          REFERENCES estadio(id)              ON UPDATE CASCADE,
   CONSTRAINT fk_evento_admin     FOREIGN KEY (email_admin)         REFERENCES adminpais(email_usuario) ON UPDATE CASCADE,
@@ -296,6 +298,19 @@ CREATE TABLE entrada (
   CONSTRAINT chk_entrada_transf CHECK (nro_transferencias BETWEEN 0 AND 3),
   CONSTRAINT chk_entrada_estado CHECK (estado IN ('emitida','consumida','cancelada')),
   INDEX idx_entrada_evento_sector_estado (id_evento, id_sector, estado)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- TOKEN_ENTRADA (token QR temporal; uno activo por entrada)
+-- ---------------------------------------------------------------------
+CREATE TABLE token_entrada (
+  id_entrada       INT NOT NULL,
+  codigo_token     CHAR(36) NOT NULL,
+  fecha_expiracion DATETIME NOT NULL,
+  PRIMARY KEY (id_entrada),
+  UNIQUE KEY uq_token_entrada_codigo (codigo_token),
+  CONSTRAINT fk_token_entrada FOREIGN KEY (id_entrada)
+    REFERENCES entrada(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

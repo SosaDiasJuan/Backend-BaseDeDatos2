@@ -53,3 +53,27 @@ export async function actualizar(req, res, next) {
     next(err);
   }
 }
+
+export async function asignaciones(req, res, next) {
+  try {
+    res.json(await eventoService.asignaciones(req.params.id, req.usuario.email));
+  } catch (err) { next(err); }
+}
+
+export async function guardarAsignaciones(req, res, next) {
+  try {
+    res.json(await eventoService.guardarAsignaciones(req.params.id, req.body, req.usuario.email));
+  } catch (err) { next(err); }
+}
+
+export async function coberturaValidacion(req, res, next) {
+  try {
+    res.json(await eventoService.coberturaValidacion(req.params.id, req.usuario.email));
+  } catch (err) { next(err); }
+}
+
+export async function cerrar(req, res, next) {
+  try {
+    res.json(await eventoService.cerrar(req.params.id, req.usuario.email));
+  } catch (err) { next(err); }
+}

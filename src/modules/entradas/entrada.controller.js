@@ -11,3 +11,9 @@ export async function obtenerEntrada(req, res, next) {
     res.json(await entradaService.obtenerPorId(req.params.id, req.usuario.email));
   } catch (err) { next(err); }
 }
+
+export async function generarQr(req, res, next) {
+  try {
+    res.json(await entradaService.generarQr(req.params.id, req.usuario.email));
+  } catch (err) { next(err); }
+}

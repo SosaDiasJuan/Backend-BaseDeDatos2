@@ -13,6 +13,8 @@ export async function listar() {
       equipo_local.nombre AS equipo_local,
       e.id_equipo_visitante,
       equipo_visitante.nombre AS equipo_visitante,
+      e.cerrado,
+      e.fecha_cierre,
       s.id AS id_sector,
       s.codigo AS sector,
       s.costo_entrada AS precio,
@@ -284,6 +286,141 @@ export async function rankingVentas() {
   `);
 
   return rows;
+}
+
+export async function obtenerAsignaciones(idEvento, emailAdmin) {
+  const contexto = await obtenerContextoGestion(pool, idEvento, emailAdmin);
+  const [asignaciones] = await pool.query(
+    `SELECT fse.email_funcionario, u.nombre, u.apellido, fse.id_sector, s.codigo AS sector
+     FROM funcionario_sector_evento fse
+     JOIN usuario u ON u.email = fse.email_funcionario
+     JOIN sector s ON s.id = fse.id_sector
+     WHERE fse.id_evento = ? ORDER BY s.codigo, u.apellido, u.nombre`,
+    [idEvento]
+  );
+  const [funcionarios] = await pool.query(
+    `SELECT u.email, u.nombre, u.apellido
+     FROM funcionario f JOIN usuario u ON u.email = f.email_usuario
+     WHERE LOWER(f.nombre_pais) = LOWER(?) ORDER BY u.apellido, u.nombre`,
+    [contexto.pais]
+  );
+  const [sectores] = await pool.query(
+    `SELECT s.id, s.codigo FROM evento_sector es JOIN sector s ON s.id = es.id_sector
+     WHERE es.id_evento = ? ORDER BY s.codigo`,
+    [idEvento]
+  );
+  return { cerrado: Boolean(contexto.cerrado), asignaciones, funcionarios, sectores };
+}
+
+export async function reemplazarAsignaciones(idEvento, asignaciones, emailAdmin) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const contexto = await obtenerContextoGestion(connection, idEvento, emailAdmin, true);
+    if (contexto.cerrado) lanzarError('EVENTO_CERRADO', 'El evento esta cerrado');
+
+    if (asignaciones.length > 0) {
+      const emails = [...new Set(asignaciones.map((item) => item.email_funcionario))];
+      const [funcionarios] = await connection.query(
+        `SELECT f.email_usuario FROM funcionario f
+         WHERE f.email_usuario IN (?) AND LOWER(f.nombre_pais) = LOWER(?)`,
+        [emails, contexto.pais]
+      );
+      if (funcionarios.length !== emails.length) {
+        lanzarError('FUNCIONARIO_INVALIDO', 'Todos los funcionarios deben pertenecer al pais del evento');
+      }
+      const sectoresIds = [...new Set(asignaciones.map((item) => item.id_sector))];
+      const [sectores] = await connection.query(
+        'SELECT id_sector FROM evento_sector WHERE id_evento = ? AND id_sector IN (?)',
+        [idEvento, sectoresIds]
+      );
+      if (sectores.length !== sectoresIds.length) {
+        lanzarError('SECTOR_INVALIDO', 'Todos los sectores deben estar habilitados para el evento');
+      }
+    }
+
+    await connection.query('DELETE FROM funcionario_sector_evento WHERE id_evento = ?', [idEvento]);
+    if (asignaciones.length > 0) {
+      await connection.query(
+        `INSERT INTO funcionario_sector_evento
+          (email_funcionario, id_evento, id_sector) VALUES ?`,
+        [asignaciones.map((item) => [item.email_funcionario, idEvento, item.id_sector])]
+      );
+    }
+    await connection.commit();
+    return { id_evento: idEvento, asignaciones };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally { connection.release(); }
+}
+
+export async function obtenerCobertura(idEvento, emailAdmin) {
+  await obtenerContextoGestion(pool, idEvento, emailAdmin);
+  const asignaciones = await consultarCobertura(pool, idEvento);
+  return { completa: asignaciones.length > 0 && asignaciones.every((item) => Boolean(item.validado)), asignaciones };
+}
+
+export async function cerrarEvento(idEvento, emailAdmin) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const contexto = await obtenerContextoGestion(connection, idEvento, emailAdmin, true);
+    if (contexto.cerrado) lanzarError('EVENTO_CERRADO', 'El evento ya esta cerrado');
+    const asignaciones = await consultarCobertura(connection, idEvento);
+    if (asignaciones.length === 0) {
+      lanzarError('EVENTO_SIN_ASIGNACIONES', 'El evento no tiene funcionarios asignados');
+    }
+    const pendientes = asignaciones.filter((item) => !item.validado);
+    if (pendientes.length > 0) {
+      const err = new Error('Hay sectores asignados sin validar');
+      err.code = 'SECTORES_SIN_VALIDAR';
+      err.pendientes = pendientes;
+      throw err;
+    }
+    await connection.query(
+      'UPDATE evento SET cerrado = TRUE, fecha_cierre = NOW() WHERE id = ?',
+      [idEvento]
+    );
+    await connection.commit();
+    return { id: idEvento, cerrado: true };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally { connection.release(); }
+}
+
+async function consultarCobertura(connection, idEvento) {
+  const [rows] = await connection.query(
+    `SELECT fse.email_funcionario, u.nombre, u.apellido, fse.id_sector, s.codigo AS sector,
+       EXISTS(
+         SELECT 1 FROM validacion val
+         JOIN entrada ent ON ent.id = val.id_entrada
+         WHERE val.email_funcionario = fse.email_funcionario
+           AND ent.id_evento = fse.id_evento AND ent.id_sector = fse.id_sector
+       ) AS validado
+     FROM funcionario_sector_evento fse
+     JOIN usuario u ON u.email = fse.email_funcionario
+     JOIN sector s ON s.id = fse.id_sector
+     WHERE fse.id_evento = ? ORDER BY s.codigo, u.apellido, u.nombre`,
+    [idEvento]
+  );
+  return rows.map((row) => ({ ...row, validado: Boolean(row.validado) }));
+}
+
+async function obtenerContextoGestion(connection, idEvento, emailAdmin, bloquear = false) {
+  const [rows] = await connection.query(
+    `SELECT e.cerrado, est.pais, ap.nombre_pais AS jurisdiccion
+     FROM evento e JOIN estadio est ON est.id = e.id_estadio
+     JOIN adminpais ap ON ap.email_usuario = ?
+     WHERE e.id = ? ${bloquear ? 'FOR UPDATE' : ''}`,
+    [emailAdmin, idEvento]
+  );
+  if (!rows[0]) lanzarError('EVENTO_NO_ENCONTRADO', 'Evento no encontrado');
+  if (!mismoTexto(rows[0].pais, rows[0].jurisdiccion)) {
+    lanzarError('FUERA_DE_JURISDICCION', 'No puede gestionar eventos fuera de su jurisdiccion');
+  }
+  return rows[0];
 }
 
 async function verificarSectores(connection, idEstadio, idsSectores) {

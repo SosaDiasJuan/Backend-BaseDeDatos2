@@ -80,6 +80,14 @@ export async function crearVentaConDetalle({
 }
 
 export async function confirmarVenta(idVenta, emailUsuario, reglas) {
+  return finalizarVenta(idVenta, emailUsuario, reglas, 'confirmada');
+}
+
+export async function completarVenta(idVenta, emailUsuario, reglas) {
+  return finalizarVenta(idVenta, emailUsuario, reglas, 'paga');
+}
+
+async function finalizarVenta(idVenta, emailUsuario, reglas, estadoFinal) {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -174,13 +182,26 @@ export async function confirmarVenta(idVenta, emailUsuario, reglas) {
       (_, indice) => resultadoEntradas.insertId + indice
     );
 
-    await connection.query(
-      `UPDATE venta SET estado = 'confirmada', fecha_confirmacion = NOW()
-       WHERE id = ? AND estado = 'pendiente'`,
-      [idVenta]
-    );
+    if (estadoFinal === 'paga') {
+      await connection.query(
+        `UPDATE venta
+         SET estado = 'paga', fecha_confirmacion = NOW(), fecha_pago = NOW()
+         WHERE id = ? AND estado = 'pendiente'`,
+        [idVenta]
+      );
+    } else {
+      await connection.query(
+        `UPDATE venta SET estado = 'confirmada', fecha_confirmacion = NOW()
+         WHERE id = ? AND estado = 'pendiente'`,
+        [idVenta]
+      );
+    }
     await connection.commit();
-    return { ...venta, estado: 'confirmada', entradas: idsEntradas.map((id) => ({ id })) };
+    return {
+      ...venta,
+      estado: estadoFinal,
+      entradas: idsEntradas.map((id) => ({ id })),
+    };
   } catch (err) {
     await connection.rollback();
     throw err;
