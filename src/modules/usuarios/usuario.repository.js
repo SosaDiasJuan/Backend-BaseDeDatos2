@@ -10,14 +10,22 @@ export async function findByEmail(email) {
       u.nombre,
       u.apellido,
       u.rol,
+      ug.estado_verificacion,
       COALESCE(ap.nombre_pais, f.nombre_pais) AS nombre_pais
     FROM usuario u
     LEFT JOIN adminpais ap ON ap.email_usuario = u.email
     LEFT JOIN funcionario f ON f.email_usuario = u.email
+    LEFT JOIN usuariogen ug ON ug.email_usuario = u.email
     WHERE u.email = ?`,
     [email]
   );
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  return {
+    ...rows[0],
+    estado_verificacion: rows[0].rol === 'UsuarioGen'
+      ? Boolean(rows[0].estado_verificacion)
+      : null,
+  };
 }
 
 export async function findAll() {

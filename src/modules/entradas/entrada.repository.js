@@ -1,10 +1,12 @@
-// Capa de acceso a datos del modulo entradas.
-// UNICA capa que toca la BD. Devuelve filas crudas o ya mapeadas.
 import pool from '../../config/db.js';
 
 export async function getEntradasPorUsuario(email) {
   const [rows] = await pool.query(
-    'SELECT * FROM entrada WHERE email_propietario = ?',
+    `SELECT e.*, v.estado AS estado_venta, v.fecha_pago
+     FROM entrada e
+     JOIN venta v ON v.id = e.id_venta
+     WHERE e.email_propietario = ? AND e.estado <> 'cancelada'
+     ORDER BY e.id`,
     [email]
   );
   return rows;
@@ -12,10 +14,11 @@ export async function getEntradasPorUsuario(email) {
 
 export async function getEntradaPorId(id) {
   const [rows] = await pool.query(
-    'SELECT * FROM entrada WHERE id = ?',
+    `SELECT e.*, v.estado AS estado_venta, v.email_usuario AS email_comprador
+     FROM entrada e
+     JOIN venta v ON v.id = e.id_venta
+     WHERE e.id = ?`,
     [id]
   );
   return rows[0] || null;
 }
-
-// TODO: insertEntrada, updateEstado, incrementarTransferencias, etc.

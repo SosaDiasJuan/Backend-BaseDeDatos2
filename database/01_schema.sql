@@ -242,17 +242,42 @@ CREATE TABLE funcionario_sector_evento (
 CREATE TABLE venta (
   id                INT NOT NULL AUTO_INCREMENT,
   fecha             DATETIME NOT NULL,
-  estado            ENUM('pendiente','confirmada','paga') NOT NULL DEFAULT 'pendiente',
+  fecha_confirmacion DATETIME,
+  fecha_pago         DATETIME,
+  fecha_cancelacion  DATETIME,
+  estado            ENUM('pendiente','confirmada','paga','cancelada') NOT NULL DEFAULT 'pendiente',
   monto_total       DECIMAL(10,2) NOT NULL,
   comision_aplicada DECIMAL(5,2)  NOT NULL,
   email_usuario     VARCHAR(255)  NOT NULL,
+  id_evento         INT           NOT NULL,
   PRIMARY KEY (id),
   CONSTRAINT fk_venta_usuariogen FOREIGN KEY (email_usuario)
-    REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE
+    REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE,
+  CONSTRAINT fk_venta_evento FOREIGN KEY (id_evento)
+    REFERENCES evento(id) ON UPDATE CASCADE,
+  INDEX idx_venta_usuario_estado_evento (email_usuario, estado, id_evento),
+  INDEX idx_venta_estado_fechas (estado, fecha, fecha_confirmacion)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 17. ENTRADA (Genera desde Venta, Es propietario, Corresponde a Evento_Sector)
+-- 17. VENTA_DETALLE (carrito persistido con precio historico)
+-- ---------------------------------------------------------------------
+CREATE TABLE venta_detalle (
+  id_venta        INT NOT NULL,
+  id_sector       INT NOT NULL,
+  cantidad        INT NOT NULL,
+  precio_unitario DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (id_venta, id_sector),
+  CONSTRAINT fk_vd_venta FOREIGN KEY (id_venta)
+    REFERENCES venta(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_vd_sector FOREIGN KEY (id_sector)
+    REFERENCES sector(id) ON UPDATE CASCADE,
+  CONSTRAINT chk_vd_cantidad CHECK (cantidad BETWEEN 1 AND 5),
+  CONSTRAINT chk_vd_precio CHECK (precio_unitario >= 0)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 18. ENTRADA (Genera desde Venta, Es propietario, Corresponde a Evento_Sector)
 --      Tope de 3 transferencias por entrada (enunciado).
 -- ---------------------------------------------------------------------
 CREATE TABLE entrada (
@@ -268,11 +293,13 @@ CREATE TABLE entrada (
   CONSTRAINT fk_entrada_propietario FOREIGN KEY (email_propietario) REFERENCES usuariogen(email_usuario) ON UPDATE CASCADE,
   CONSTRAINT fk_entrada_evtsector   FOREIGN KEY (id_evento, id_sector)
     REFERENCES evento_sector(id_evento, id_sector) ON UPDATE CASCADE,
-  CONSTRAINT chk_entrada_transf CHECK (nro_transferencias BETWEEN 0 AND 3)
+  CONSTRAINT chk_entrada_transf CHECK (nro_transferencias BETWEEN 0 AND 3),
+  CONSTRAINT chk_entrada_estado CHECK (estado IN ('emitida','consumida','cancelada')),
+  INDEX idx_entrada_evento_sector_estado (id_evento, id_sector, estado)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 18. TRANSFERENCIA (relacion Sobre una entrada; Envia / Recibe)
+-- 19. TRANSFERENCIA (relacion Sobre una entrada; Envia / Recibe)
 -- ---------------------------------------------------------------------
 CREATE TABLE transferencia (
   id               INT NOT NULL AUTO_INCREMENT,
@@ -289,7 +316,7 @@ CREATE TABLE transferencia (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 19. VALIDACION (relacion Valida; absorbe el codigo del TokenQR aceptado)
+-- 20. VALIDACION (relacion Valida; absorbe el codigo del TokenQR aceptado)
 --      Una entrada se valida a lo sumo una vez (PK = id_entrada).
 -- ---------------------------------------------------------------------
 CREATE TABLE validacion (
@@ -305,7 +332,7 @@ CREATE TABLE validacion (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 20. REGLAS DE INTEGRIDAD VIA TRIGGER
+-- 21. REGLAS DE INTEGRIDAD VIA TRIGGER
 --      "email_emisor <> email_receptor" no se puede expresar con CHECK porque ambas
 --      columnas son FK con ON UPDATE CASCADE (MySQL error 3823). Aca el cascade SI se
 --      mantiene (el email es la PK de usuario y puede cambiar), por lo que la regla

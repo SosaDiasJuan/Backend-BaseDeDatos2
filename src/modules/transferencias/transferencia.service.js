@@ -19,6 +19,18 @@ export async function solicitarTransferencia(idEntrada, emailEmisor, emailRecept
     err.status = 403;
     throw err;
   }
+  if (entrada.estado_venta !== 'paga') {
+    const err = new Error('La entrada no se puede transferir hasta que la venta este paga');
+    err.code = 'VENTA_NO_PAGA';
+    err.status = 409;
+    throw err;
+  }
+  if (entrada.estado === 'cancelada') {
+    const err = new Error('La entrada fue cancelada y no puede transferirse');
+    err.code = 'ENTRADA_CANCELADA';
+    err.status = 409;
+    throw err;
+  }
   if (entrada.estado === 'consumida') {
     const err = new Error('La entrada ya fue consumida y no puede transferirse');
     err.status = 400;
@@ -93,6 +105,20 @@ export async function responderTransferencia(idTransferencia, emailReceptor, acc
   if (accion === 'rechazar') {
     await transferenciaRepo.actualizarEstadoTransferencia(null, idTransferencia, 'rechazada');
     return { estado: 'rechazada' };
+  }
+
+  const entrada = await entradaRepo.getEntradaPorId(transferencia.id_entrada);
+  if (!entrada || entrada.estado_venta !== 'paga') {
+    const err = new Error('La entrada no se puede transferir hasta que la venta este paga');
+    err.code = 'VENTA_NO_PAGA';
+    err.status = 409;
+    throw err;
+  }
+  if (entrada.estado === 'cancelada' || entrada.estado === 'consumida') {
+    const err = new Error('La entrada ya no se puede transferir');
+    err.code = 'ENTRADA_NO_TRANSFERIBLE';
+    err.status = 409;
+    throw err;
   }
 
   const conn = await pool.getConnection();

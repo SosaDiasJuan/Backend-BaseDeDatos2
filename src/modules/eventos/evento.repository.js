@@ -16,7 +16,7 @@ export async function listar() {
       s.id AS id_sector,
       s.codigo AS sector,
       s.costo_entrada AS precio,
-      GREATEST(s.capacidad_maxima - COUNT(ent.id), 0) AS disponibilidad
+      GREATEST(s.capacidad_maxima - COUNT(v.id), 0) AS disponibilidad
     FROM evento e
     JOIN estadio est ON est.id = e.id_estadio
     JOIN equipo equipo_local ON equipo_local.id = e.id_equipo_local
@@ -26,11 +26,28 @@ export async function listar() {
     LEFT JOIN entrada ent
       ON ent.id_evento = e.id
       AND ent.id_sector = s.id
+      AND ent.estado <> 'cancelada'
+    LEFT JOIN venta v
+      ON v.id = ent.id_venta
+      AND v.estado IN ('confirmada', 'paga')
     GROUP BY e.id, s.id
     ORDER BY e.fecha, e.hora, e.id, s.codigo
   `);
 
   return rows;
+}
+
+export async function obtenerSectorHabilitado(idEvento, idSector) {
+  const [rows] = await pool.query(
+    `SELECT e.id AS id_evento, e.fecha, s.id AS id_sector,
+            s.costo_entrada, s.capacidad_maxima
+     FROM evento e
+     JOIN evento_sector es ON es.id_evento = e.id
+     JOIN sector s ON s.id = es.id_sector
+     WHERE e.id = ? AND s.id = ?`,
+    [idEvento, idSector]
+  );
+  return rows[0] || null;
 }
 
 export async function actualizarConSectores(idEvento, datos, duracionReservaMinutos) {
@@ -256,11 +273,12 @@ export async function rankingVentas() {
       e.hora,
       equipo_local.nombre AS equipo_local,
       equipo_visitante.nombre AS equipo_visitante,
-      COUNT(en.id) AS entradas_vendidas
+      COUNT(v.id) AS entradas_vendidas
     FROM evento e
     JOIN equipo equipo_local ON equipo_local.id = e.id_equipo_local
     JOIN equipo equipo_visitante ON equipo_visitante.id = e.id_equipo_visitante
-    LEFT JOIN entrada en ON en.id_evento = e.id
+    LEFT JOIN entrada en ON en.id_evento = e.id AND en.estado <> 'cancelada'
+    LEFT JOIN venta v ON v.id = en.id_venta AND v.estado = 'paga'
     GROUP BY e.id
     ORDER BY entradas_vendidas DESC, e.fecha, e.hora, e.id
   `);
