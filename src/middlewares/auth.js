@@ -1,7 +1,10 @@
 export function autenticar(req, res, next) {
   const authorization = req.headers.authorization;
   if (!authorization?.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Token de autenticacion requerido' });
+    return res.status(401).json({
+      code: 'TOKEN_REQUERIDO',
+      error: 'Token de autenticacion requerido',
+    });
   }
 
   try {
@@ -11,14 +14,20 @@ export function autenticar(req, res, next) {
     req.usuario = payload;
     next();
   } catch {
-    return res.status(401).json({ error: 'Token de autenticacion invalido' });
+    return res.status(401).json({
+      code: 'TOKEN_INVALIDO',
+      error: 'Token de autenticacion invalido',
+    });
   }
 }
 
 export function requiereRol(rol) {
   return (req, res, next) => {
     if (req.usuario?.rol !== rol) {
-      return res.status(403).json({ error: 'No tiene permisos para realizar esta operacion' });
+      return res.status(403).json({
+        code: 'SIN_PERMISO',
+        error: 'No tiene permisos para realizar esta operacion',
+      });
     }
     next();
   };
@@ -27,7 +36,10 @@ export function requiereRol(rol) {
 export function requiereUnoDeLosRoles(...roles) {
   return (req, res, next) => {
     if (!roles.includes(req.usuario?.rol)) {
-      return res.status(403).json({ error: 'No tiene permisos para realizar esta operacion' });
+      return res.status(403).json({
+        code: 'SIN_PERMISO',
+        error: 'No tiene permisos para realizar esta operacion',
+      });
     }
     next();
   };

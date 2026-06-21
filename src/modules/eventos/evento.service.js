@@ -5,6 +5,10 @@ export async function listar() {
   return repository.listar();
 }
 
+export async function obtenerSectorHabilitado(idEvento, idSector) {
+  return repository.obtenerSectorHabilitado(idEvento, idSector);
+}
+
 export async function crear(datos = {}, emailAdmin) {
   const evento = normalizarEvento(datos);
 

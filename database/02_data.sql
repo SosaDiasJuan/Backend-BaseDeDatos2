@@ -40,7 +40,7 @@ INSERT INTO funcionario (email_usuario, numero_legajo, nombre_pais) VALUES
 INSERT INTO usuariogen (email_usuario, fecha_registro, estado_verificacion) VALUES
   ('ana@mail.com',   '2026-03-01', TRUE),
   ('bruno@mail.com', '2026-03-05', TRUE),
-  ('carla@mail.com', '2026-03-10', FALSE);
+  ('carla@mail.com', '2026-03-10', TRUE);
 
 -- ---------------------------------------------------------------------
 -- DIRECCION (1:1 por usuario)
@@ -167,9 +167,28 @@ INSERT INTO funcionario_sector_evento (email_funcionario, id_evento, id_sector) 
 --   Venta 1: Ana compra 2 entradas (CAT 1 + CAT 2; +5% de comision)
 --   Venta 2: Carla compra 3 entradas en CAT 3 (+5% de comision)
 -- ---------------------------------------------------------------------
-INSERT INTO venta (id, fecha, estado, monto_total, comision_aplicada, email_usuario) VALUES
-  (1, '2026-06-10 14:30:00', 'paga', 6124.13, 5.00, 'ana@mail.com'),
-  (2, '2026-06-11 09:15:00', 'paga', 4732.88, 5.00, 'carla@mail.com');
+INSERT INTO venta
+  (id, fecha, fecha_confirmacion, fecha_pago, fecha_cancelacion, estado,
+   monto_total, comision_aplicada, email_usuario, id_evento)
+VALUES
+  (1, '2026-06-10 14:30:00', '2026-06-10 14:35:00', '2026-06-10 14:40:00', NULL,
+   'paga', 6124.13, 5.00, 'ana@mail.com', 1),
+  (2, '2026-06-11 09:15:00', '2026-06-11 09:20:00', '2026-06-11 09:25:00', NULL,
+   'paga', 4732.88, 5.00, 'carla@mail.com', 1),
+  (3, NOW(), NULL, NULL, NULL,
+   'pendiente', 1577.63, 5.00, 'bruno@mail.com', 1),
+  (4, NOW(), NOW(), NULL, NULL,
+   'confirmada', 1577.63, 5.00, 'bruno@mail.com', 1),
+  (5, NOW(), NOW(), NULL, NOW(),
+   'cancelada', 1577.63, 5.00, 'ana@mail.com', 1);
+
+INSERT INTO venta_detalle (id_venta, id_sector, cantidad, precio_unitario) VALUES
+  (1, 1, 1, 3495.00),
+  (1, 2, 1, 2337.50),
+  (2, 3, 3, 1502.50),
+  (3, 3, 1, 1502.50),
+  (4, 3, 1, 1502.50),
+  (5, 3, 1, 1502.50);
 
 -- ---------------------------------------------------------------------
 -- ENTRADAS
@@ -182,7 +201,9 @@ INSERT INTO entrada (id, estado, nro_transferencias, id_venta, email_propietario
   (2, 'consumida', 0, 1, 'ana@mail.com',   1, 2),
   (3, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
   (4, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
-  (5, 'emitida',   0, 2, 'carla@mail.com', 1, 3);
+  (5, 'emitida',   0, 2, 'carla@mail.com', 1, 3),
+  (6, 'emitida',   0, 4, 'bruno@mail.com', 1, 3),
+  (7, 'cancelada', 0, 5, 'ana@mail.com',   1, 3);
 
 -- ---------------------------------------------------------------------
 -- TRANSFERENCIA (CU-03: Ana -> Bruno, aceptada)
