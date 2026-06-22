@@ -1,0 +1,57 @@
+{
+  "name": "basededatos2-escritorio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ejecutable autocontenido del obligatorio de Base de Datos 2",
+  "main": "src/main.cjs",
+  "scripts": {
+    "prepare:app": "node scripts/prepare-app.mjs",
+    "dev": "npm run prepare:app && electron .",
+    "build:win": "npm run prepare:app && electron-builder --win nsis portable --x64",
+    "build:portable": "npm run prepare:app && electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.22.5"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.27.2"
+  },
+  "build": {
+    "appId": "uy.edu.ucu.basededatos2",
+    "productName": "BaseDeDatos2",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "generated/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "generated/frontend",
+        "to": "frontend"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "BaseDeDatos2-Portable-${version}.exe"
+    },
+    "artifactName": "BaseDeDatos2-Instalador-${version}.${ext}"
+  }
+}

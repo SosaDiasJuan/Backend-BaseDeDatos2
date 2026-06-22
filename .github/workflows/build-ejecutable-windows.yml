@@ -1,0 +1,57 @@
+name: Generar ejecutable Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-ejecutable-windows.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar backend
+        uses: actions/checkout@v4
+        with:
+          path: Backend-BaseDeDatos2
+
+      - name: Descargar frontend
+        uses: actions/checkout@v4
+        with:
+          repository: SosaDiasJuan/Frontend-BaseDeDatos2
+          path: Frontend-BaseDeDatos2
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            Backend-BaseDeDatos2/desktop/package-lock.json
+            Frontend-BaseDeDatos2/package-lock.json
+
+      - name: Instalar frontend
+        working-directory: Frontend-BaseDeDatos2
+        run: npm ci
+
+      - name: Instalar empaquetador
+        working-directory: Backend-BaseDeDatos2/desktop
+        run: npm ci
+
+      - name: Generar ejecutable portable
+        working-directory: Backend-BaseDeDatos2/desktop
+        run: npm run build:portable
+
+      - name: Publicar ejecutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BaseDeDatos2-Windows
+          path: Backend-BaseDeDatos2/desktop/dist/BaseDeDatos2-Portable-*.exe
+          if-no-files-found: error
+          retention-days: 30
