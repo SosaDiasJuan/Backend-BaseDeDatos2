@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configurar BaseDeDatos2</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <main class="card">
+    <p class="eyebrow">Base de Datos 2 · UCU</p>
+    <h1>Conectar MySQL</h1>
+    <p class="intro">Esta configuración se pide una sola vez. La contraseña queda cifrada por Windows y nunca se incorpora al ejecutable.</p>
+
+    <form id="form">
+      <div class="grid">
+        <label>Host<input name="host" required /></label>
+        <label>Puerto<input name="port" type="number" required /></label>
+        <label>Base de datos<input name="database" required /></label>
+        <label>Usuario<input name="user" required /></label>
+      </div>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" /><small id="passwordHint"></small></label>
+      <details>
+        <summary>¿El primer ingreso exige cambiar la contraseña?</summary>
+        <label>Nueva contraseña<input name="newPassword" type="password" autocomplete="new-password" /></label>
+        <p class="help">Escribila solamente si MySQL indica que la contraseña inicial está vencida. Al guardar, el programa intentará cambiarla.</p>
+      </details>
+      <div id="status" role="status"></div>
+      <div class="actions">
+        <button type="button" class="secondary" id="test">Probar conexión</button>
+        <button type="submit" id="save">Guardar e iniciar</button>
+      </div>
+    </form>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>
