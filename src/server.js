@@ -1,9 +1,7 @@
+import 'dotenv/config';
 import app from './app.js'
-import dotenv from 'dotenv';
 import * as ventaService from './modules/ventas/venta.service.js';
 import { VENCIMIENTO_INTERVALO_MS } from './config/ventas.js';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 

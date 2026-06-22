@@ -1,3 +1,5 @@
+import jwt from 'jsonwebtoken';
+
 export function autenticar(req, res, next) {
   const authorization = req.headers.authorization;
   if (!authorization?.startsWith('Bearer ')) {
@@ -9,7 +11,7 @@ export function autenticar(req, res, next) {
 
   try {
     const token = authorization.slice('Bearer '.length);
-    const payload = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
     if (!payload.email || !payload.rol) throw new Error('Payload incompleto');
     req.usuario = payload;
     next();

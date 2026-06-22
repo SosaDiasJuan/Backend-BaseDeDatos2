@@ -2,6 +2,7 @@
 // email y documento, asignacion de rol (admin/funcionario/general).
 import crypto from 'crypto';
 import { promisify } from 'util';
+import jwt from 'jsonwebtoken';
 import * as usuarioRepo from './usuario.repository.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -189,11 +190,11 @@ async function verificarPassword(password, storedPassword) {
 
 function crearSesion(usuario) {
   const { password, ...safeUsuario } = usuario;
-  const token = Buffer.from(JSON.stringify({
-    email: safeUsuario.email,
-    rol: safeUsuario.rol,
-    iat: Date.now(),
-  })).toString('base64url');
+  const token = jwt.sign(
+    { email: safeUsuario.email, rol: safeUsuario.rol },
+    process.env.JWT_SECRET,
+    { expiresIn: '8h' },
+  );
 
   return { usuario: safeUsuario, token };
 }
