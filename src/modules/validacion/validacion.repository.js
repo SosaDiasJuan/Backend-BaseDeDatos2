@@ -79,11 +79,20 @@ export async function validarEntrada(codigoToken, idDispositivo, emailFuncionari
     await connection.query("UPDATE entrada SET estado = 'consumida' WHERE id = ?", [entrada.id]);
     await connection.query('DELETE FROM token_entrada WHERE id_entrada = ?', [entrada.id]);
     const [registro] = await connection.query(
-      'SELECT id_entrada, fecha_hora FROM validacion WHERE id_entrada = ?',
+      `SELECT val.id_entrada, val.codigo_token, val.id_dispositivo,
+              d.device, d.descripcion AS dispositivo_descripcion,
+              val.email_funcionario, u.nombre AS funcionario_nombre,
+              u.apellido AS funcionario_apellido, val.fecha_hora,
+              e.estado
+       FROM validacion val
+       JOIN dispositivo d ON d.id = val.id_dispositivo
+       JOIN usuario u ON u.email = val.email_funcionario
+       JOIN entrada e ON e.id = val.id_entrada
+       WHERE val.id_entrada = ?`,
       [entrada.id]
     );
     await connection.commit();
-    return { ...registro[0], estado: 'consumida' };
+    return registro[0];
   } catch (err) {
     await connection.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
