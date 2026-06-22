@@ -115,6 +115,16 @@ test('RF-29 a RF-33 - QR, validacion y cierre', async (t) => {
         request('/validacion', { method: 'POST', auth: funcionarioToken, body: { codigo_token: qr.data.codigo_token, id_dispositivo: 1 } }),
       ]);
       assert.deepEqual([primero.status, segundo.status].sort(), [200, 409]);
+      const exitosa = primero.status === 200 ? primero : segundo;
+      assert.equal(exitosa.data.id_entrada, entradas[0]);
+      assert.equal(exitosa.data.codigo_token, qr.data.codigo_token);
+      assert.equal(exitosa.data.id_dispositivo, 1);
+      assert.equal(exitosa.data.device, 'SCAN-01');
+      assert.equal(exitosa.data.email_funcionario, 'func1@mundial.com');
+      assert.equal(exitosa.data.funcionario_nombre, 'Pedro');
+      assert.equal(exitosa.data.funcionario_apellido, 'Gomez');
+      assert.ok(exitosa.data.fecha_hora);
+      assert.equal(exitosa.data.estado, 'consumida');
       const [registros] = await pool.query('SELECT * FROM validacion WHERE id_entrada = ?', [entradas[0]]);
       assert.equal(registros.length, 1);
       assert.equal(registros[0].email_funcionario, 'func1@mundial.com');

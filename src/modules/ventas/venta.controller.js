@@ -36,12 +36,6 @@ export async function pagar(req, res, next) {
   } catch (err) { next(err); }
 }
 
-export async function completar(req, res, next) {
-  try {
-    res.json(await ventaService.completar(req.params.id, req.usuario.email));
-  } catch (err) { next(err); }
-}
-
 export async function cancelar(req, res, next) {
   try {
     res.json(await ventaService.cancelar(req.params.id, req.usuario.email));
