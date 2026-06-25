@@ -18,6 +18,7 @@ export async function listar() {
       s.id AS id_sector,
       s.codigo AS sector,
       s.costo_entrada AS precio,
+      COUNT(v.id) AS entradas_vendidas,
       GREATEST(s.capacidad_maxima - COUNT(v.id), 0) AS disponibilidad
     FROM evento e
     JOIN estadio est ON est.id = e.id_estadio
@@ -35,6 +36,50 @@ export async function listar() {
     GROUP BY e.id, s.id
     ORDER BY e.fecha, e.hora, e.id, s.codigo
   `);
+
+  return rows;
+}
+
+export async function listarAsignadosAFuncionario(emailFuncionario) {
+  const [rows] = await pool.query(
+    `
+      SELECT
+        e.id,
+        e.fecha,
+        e.hora,
+        e.id_estadio,
+        est.nombre AS estadio,
+        est.pais,
+        e.id_equipo_local,
+        equipo_local.nombre AS equipo_local,
+        e.id_equipo_visitante,
+        equipo_visitante.nombre AS equipo_visitante,
+        e.cerrado,
+        e.fecha_cierre,
+        s.id AS id_sector,
+        s.codigo AS sector,
+        s.costo_entrada AS precio,
+        COUNT(v.id) AS entradas_vendidas,
+        GREATEST(s.capacidad_maxima - COUNT(v.id), 0) AS disponibilidad
+      FROM funcionario_sector_evento fse
+      JOIN evento e ON e.id = fse.id_evento
+      JOIN estadio est ON est.id = e.id_estadio
+      JOIN equipo equipo_local ON equipo_local.id = e.id_equipo_local
+      JOIN equipo equipo_visitante ON equipo_visitante.id = e.id_equipo_visitante
+      JOIN sector s ON s.id = fse.id_sector
+      LEFT JOIN entrada ent
+        ON ent.id_evento = e.id
+        AND ent.id_sector = s.id
+        AND ent.estado <> 'cancelada'
+      LEFT JOIN venta v
+        ON v.id = ent.id_venta
+        AND v.estado IN ('confirmada', 'paga')
+      WHERE fse.email_funcionario = ?
+      GROUP BY e.id, s.id
+      ORDER BY e.fecha, e.hora, e.id, s.codigo
+    `,
+    [emailFuncionario]
+  );
 
   return rows;
 }

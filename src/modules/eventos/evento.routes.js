@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import * as controller from './evento.controller.js';
-import { autenticar, requiereRol, requiereUnoDeLosRoles } from '../../middlewares/auth.js';
+import { autenticar, autenticarOpcional, requiereRol, requiereUnoDeLosRoles } from '../../middlewares/auth.js';
 
 const router = Router();
 
-router.get('/', controller.listar);
+router.get('/', autenticarOpcional, controller.listar);
 
 router.post('/', autenticar, requiereRol('Administrador'), controller.crear);
 

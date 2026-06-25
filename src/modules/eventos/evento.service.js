@@ -1,7 +1,10 @@
 import * as repository from './evento.repository.js';
 import { DURACION_RESERVA_EVENTO_MINUTOS } from '../../config/eventos.js';
 
-export async function listar() {
+export async function listar(usuario) {
+  if (usuario?.rol === 'Funcionario') {
+    return repository.listarAsignadosAFuncionario(usuario.email);
+  }
   return repository.listar();
 }
 

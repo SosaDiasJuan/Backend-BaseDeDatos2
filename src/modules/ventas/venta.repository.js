@@ -281,8 +281,19 @@ export async function vencerVentas(fechaLimitePendiente, fechaLimiteConfirmada) 
 
 export async function listarVentasPorUsuario(email) {
   const [rows] = await pool.query(
-    `SELECT v.*, COUNT(CASE WHEN e.estado <> 'cancelada' THEN e.id END) AS cantidad_entradas
+    `SELECT v.*,
+            ev.fecha AS evento_fecha,
+            ev.hora AS evento_hora,
+            est.nombre AS estadio,
+            est.pais AS evento_pais,
+            equipo_local.nombre AS equipo_local,
+            equipo_visitante.nombre AS equipo_visitante,
+            COUNT(CASE WHEN e.estado <> 'cancelada' THEN e.id END) AS cantidad_entradas
      FROM venta v
+     JOIN evento ev ON ev.id = v.id_evento
+     JOIN estadio est ON est.id = ev.id_estadio
+     JOIN equipo equipo_local ON equipo_local.id = ev.id_equipo_local
+     JOIN equipo equipo_visitante ON equipo_visitante.id = ev.id_equipo_visitante
      LEFT JOIN entrada e ON e.id_venta = v.id
      WHERE v.email_usuario = ?
      GROUP BY v.id
@@ -293,7 +304,22 @@ export async function listarVentasPorUsuario(email) {
 }
 
 export async function obtenerVentaConDetalle(idVenta) {
-  const [ventas] = await pool.query('SELECT * FROM venta WHERE id = ?', [idVenta]);
+  const [ventas] = await pool.query(
+    `SELECT v.*,
+            ev.fecha AS evento_fecha,
+            ev.hora AS evento_hora,
+            est.nombre AS estadio,
+            est.pais AS evento_pais,
+            equipo_local.nombre AS equipo_local,
+            equipo_visitante.nombre AS equipo_visitante
+     FROM venta v
+     JOIN evento ev ON ev.id = v.id_evento
+     JOIN estadio est ON est.id = ev.id_estadio
+     JOIN equipo equipo_local ON equipo_local.id = ev.id_equipo_local
+     JOIN equipo equipo_visitante ON equipo_visitante.id = ev.id_equipo_visitante
+     WHERE v.id = ?`,
+    [idVenta]
+  );
   if (ventas.length === 0) return null;
   const [items] = await pool.query(
     `SELECT vd.*, s.codigo AS sector
@@ -303,7 +329,10 @@ export async function obtenerVentaConDetalle(idVenta) {
     [idVenta]
   );
   const [entradas] = await pool.query(
-    'SELECT * FROM entrada WHERE id_venta = ? ORDER BY id',
+    `SELECT e.*, s.codigo AS sector
+     FROM entrada e
+     JOIN sector s ON s.id = e.id_sector
+     WHERE e.id_venta = ? ORDER BY id`,
     [idVenta]
   );
   return { ...ventas[0], items, entradas };

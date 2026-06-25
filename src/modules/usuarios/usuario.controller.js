@@ -19,6 +19,45 @@ export async function registrarComoAdmin(req, res, next) {
   }
 }
 
+export async function listarFuncionarios(req, res, next) {
+  try {
+    res.json(await usuarioService.listarFuncionarios(req.usuario.email));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function crearFuncionario(req, res, next) {
+  try {
+    const funcionario = await usuarioService.crearFuncionario(req.usuario.email, req.body);
+    res.status(201).json(funcionario);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function actualizarFuncionario(req, res, next) {
+  try {
+    const funcionario = await usuarioService.actualizarFuncionario(
+      req.params.email,
+      req.usuario.email,
+      req.body
+    );
+    res.json(funcionario);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function eliminarFuncionario(req, res, next) {
+  try {
+    await usuarioService.eliminarFuncionario(req.params.email, req.usuario.email);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function registrar(req, res, next) {
   try {
     const sesion = await usuarioService.registrar(req.body);
@@ -46,6 +85,20 @@ export async function obtenerPerfil(req, res, next) {
     // Nunca devolver el password en respuestas.
     const { password, ...safe } = usuario;
     res.json(safe);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function actualizarPerfil(req, res, next) {
+  try {
+    const { email } = req.params;
+    const usuario = await usuarioService.actualizarPerfilUsuarioGen(
+      email,
+      req.usuario.email,
+      req.body
+    );
+    res.json(usuario);
   } catch (err) {
     next(err);
   }

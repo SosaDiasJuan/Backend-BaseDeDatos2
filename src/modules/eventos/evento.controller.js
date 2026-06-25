@@ -2,7 +2,7 @@ import * as eventoService from './evento.service.js';
 
 export async function listar(req, res, next) {
   try {
-    res.json(await eventoService.listar());
+    res.json(await eventoService.listar(req.usuario));
   } catch (err) {
     next(err);
   }
