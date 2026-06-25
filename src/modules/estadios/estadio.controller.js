@@ -30,3 +30,10 @@ export async function actualizar(req, res, next) {
     res.json(estadio);
   } catch (err) { next(err); }
 }
+
+export async function eliminar(req, res, next) {
+  try {
+    await estadioService.eliminar(req.params.id, req.usuario.email, req.body?.password);
+    res.status(204).send();
+  } catch (err) { next(err); }
+}

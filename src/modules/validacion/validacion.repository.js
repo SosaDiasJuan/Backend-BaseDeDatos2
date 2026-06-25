@@ -83,11 +83,24 @@ export async function validarEntrada(codigoToken, idDispositivo, emailFuncionari
               d.device, d.descripcion AS dispositivo_descripcion,
               val.email_funcionario, u.nombre AS funcionario_nombre,
               u.apellido AS funcionario_apellido, val.fecha_hora,
-              e.estado
+              e.estado, e.email_propietario,
+              propietario.nombre AS propietario_nombre,
+              propietario.apellido AS propietario_apellido,
+              ev.id AS id_evento, ev.fecha AS evento_fecha, ev.hora AS evento_hora,
+              est.nombre AS estadio, est.pais AS evento_pais,
+              local.nombre AS equipo_local,
+              visitante.nombre AS equipo_visitante,
+              s.id AS id_sector, s.codigo AS sector
        FROM validacion val
        JOIN dispositivo d ON d.id = val.id_dispositivo
        JOIN usuario u ON u.email = val.email_funcionario
        JOIN entrada e ON e.id = val.id_entrada
+       JOIN usuario propietario ON propietario.email = e.email_propietario
+       JOIN evento ev ON ev.id = e.id_evento
+       JOIN estadio est ON est.id = ev.id_estadio
+       JOIN equipo local ON local.id = ev.id_equipo_local
+       JOIN equipo visitante ON visitante.id = ev.id_equipo_visitante
+       JOIN sector s ON s.id = e.id_sector
        WHERE val.id_entrada = ?`,
       [entrada.id]
     );

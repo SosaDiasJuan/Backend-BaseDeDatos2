@@ -173,3 +173,29 @@ export async function sectoresPorEstadio(idEstadio) {
   return rows;
 }
 
+export async function eliminarEstadio(idEstadio) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [[uso]] = await connection.query(
+      'SELECT COUNT(*) AS cantidad FROM evento WHERE id_estadio = ?',
+      [idEstadio]
+    );
+    if (Number(uso.cantidad) > 0) {
+      const err = new Error('Estadio con eventos asociados');
+      err.code = 'ESTADIO_CON_EVENTOS';
+      throw err;
+    }
+
+    await connection.query('DELETE FROM sector WHERE id_estadio = ?', [idEstadio]);
+    await connection.query('DELETE FROM estadio WHERE id = ?', [idEstadio]);
+
+    await connection.commit();
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
+}

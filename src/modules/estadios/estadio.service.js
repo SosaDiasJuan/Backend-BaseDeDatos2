@@ -1,6 +1,7 @@
 // Logica de negocio de estadios y sectores.
 // Reglas tipicas: capacidad maxima como tope duro, costo por sector.
 import * as estadioRepo from './estadio.repository.js';
+import { validarPasswordActual } from '../usuarios/usuario.service.js';
 
 export async function listar() {
   return estadioRepo.listarEstadios();
@@ -109,6 +110,46 @@ export async function actualizar(idEstadio, datos = {}, emailAdmin) {
     }
     if (err.code === 'ESTADIO_NO_ENCONTRADO') {
       err.status = 404;
+    }
+    throw err;
+  }
+}
+
+export async function eliminar(idEstadio, emailAdmin, password) {
+  const id = Number(idEstadio);
+  if (!Number.isInteger(id) || id <= 0) {
+    const err = new Error('Id de estadio invalido');
+    err.status = 400;
+    throw err;
+  }
+
+  const [jurisdiccion, estadio] = await Promise.all([
+    estadioRepo.obtenerJurisdiccionAdmin(emailAdmin),
+    estadioRepo.obtenerEstadioPorId(id),
+  ]);
+  if (!estadio) {
+    const err = new Error('Estadio no encontrado');
+    err.status = 404;
+    throw err;
+  }
+  if (!jurisdiccion || estadio.pais.toLocaleLowerCase() !== jurisdiccion.toLocaleLowerCase()) {
+    const err = new Error('No puede borrar estadios fuera de su jurisdiccion');
+    err.status = 403;
+    throw err;
+  }
+  if (!(await validarPasswordActual(emailAdmin, password))) {
+    const err = new Error('Contraseña incorrecta');
+    err.status = 401;
+    throw err;
+  }
+
+  try {
+    await estadioRepo.eliminarEstadio(id);
+  } catch (err) {
+    if (err.code === 'ESTADIO_CON_EVENTOS') {
+      const conflict = new Error('No se puede borrar un estadio que ya tiene eventos asociados');
+      conflict.status = 409;
+      throw conflict;
     }
     throw err;
   }
