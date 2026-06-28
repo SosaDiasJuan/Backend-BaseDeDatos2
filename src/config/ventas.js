@@ -20,7 +20,7 @@ function booleanoConfig(nombre, valorDefault) {
 export const LIMITE_ENTRADAS_TRANSACCION = numeroConfig('LIMITE_ENTRADAS_TRANSACCION', 5);
 export const TASA_COMISION_VIGENTE = numeroConfig('TASA_COMISION_VIGENTE', 5);
 export const EXIGIR_VERIFICACION = booleanoConfig('EXIGIR_VERIFICACION', true);
-export const LIMITE_ENTRADAS_USUARIO_EVENTO = numeroConfig('LIMITE_ENTRADAS_USUARIO_EVENTO', 4);
+export const LIMITE_ENTRADAS_USUARIO_EVENTO = numeroConfig('LIMITE_ENTRADAS_USUARIO_EVENTO', 5);
 export const LIMITE_ENTRADAS_USUARIO_TORNEO = numeroConfig('LIMITE_ENTRADAS_USUARIO_TORNEO', 40);
 export const MAX_PARTIDOS_POR_DIA = numeroConfig('MAX_PARTIDOS_POR_DIA', 1);
 export const VENTA_PENDIENTE_TTL_MIN = numeroConfig('VENTA_PENDIENTE_TTL_MIN', 15);
